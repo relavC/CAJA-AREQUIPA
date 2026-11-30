@@ -1,7 +1,7 @@
 /* =========================================================
-   HERRAMIENTAS — Registro de prospecciones (supervisores de venta)
+   REGISTROS — formulario de prospecciones (supervisores de venta)
    La fecha y hora se guardan automáticamente al registrar.
-   Los registros se ven y administran en Dashboard → Registros.
+   Los registros se ven y administran en Dashboard → Prospecciones.
    ========================================================= */
 import { $ } from '../utils/helpers.js';
 import { initHeader } from '../modules/header.js';

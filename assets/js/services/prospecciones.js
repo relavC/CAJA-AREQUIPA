@@ -14,6 +14,36 @@ export const fechaHora = (d = new Date()) =>
 /** Quita los segundos para mostrar: '27/11/2026 21:05:23' -> '27/11/2026 21:05' */
 export const sinSegundos = (texto) => String(texto ?? '').replace(/(\d{1,2}:\d{2}):\d{2}$/, '$1');
 
+/** Lee 'DD/MM/AAAA HH:MM(:SS)' como Date local (null si no se puede) */
+export function leerFechaHora(texto) {
+  const m = String(texto || '').match(/(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2}):?(\d{2})?/);
+  return m ? new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +(m[6] || 0)) : null;
+}
+
+/** 'AAAA-MM' (hora local) de una fecha ISO; '' si no hay fecha */
+export const mesDe = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
+
+const DESEMBOLSADO = 'DESEMBOLSADO';
+
+/** Pone o quita la fecha_desembolso según el nuevo status del crédito */
+function aplicarDesembolso(r, nuevoEstado) {
+  if (nuevoEstado === DESEMBOLSADO) {
+    if (r.estado_credito !== DESEMBOLSADO || !r.fecha_desembolso) {
+      const ahora = new Date();
+      r.fecha_desembolso = fechaHora(ahora);
+      r.fecha_desembolso_iso = ahora.toISOString();
+    }
+  } else {
+    // Si el desembolso se revierte, deja de contar como desembolso
+    delete r.fecha_desembolso;
+    delete r.fecha_desembolso_iso;
+  }
+}
+
 const nuevoId = () =>
   (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
 
@@ -25,6 +55,13 @@ function leer() {
   lista.forEach((r) => {
     if (!r.id) { r.id = nuevoId(); cambio = true; }
     if (!r.estado_credito) { r.estado_credito = 'REFERIDO'; cambio = true; }
+    // Desembolsados anteriores a la fecha_desembolso: se usa la fecha del último cambio de status
+    if (r.estado_credito === 'DESEMBOLSADO' && !r.fecha_desembolso) {
+      const d = leerFechaHora(r.estado_en) || new Date(r.registrado_en || Date.now());
+      r.fecha_desembolso = fechaHora(d);
+      r.fecha_desembolso_iso = d.toISOString();
+      cambio = true;
+    }
     if ('dni_cliente' in r) {
       if (!r.doc_cliente && r.dni_cliente) { r.tipo_doc_cliente = 'DNI'; r.doc_cliente = r.dni_cliente; }
       delete r.dni_cliente;
@@ -79,8 +116,11 @@ export function crear(datos) {
   const ahora = new Date();
   const registro = {
     id: nuevoId(), fecha_hora: fechaHora(ahora), registrado_en: ahora.toISOString(), ...limpiar(datos),
-    estado_credito: esEstado(datos.estado_credito) ? datos.estado_credito : ESTADO_INICIAL,
+    estado_credito: ESTADO_INICIAL,
   };
+  const estado = esEstado(datos.estado_credito) ? datos.estado_credito : ESTADO_INICIAL;
+  aplicarDesembolso(registro, estado);
+  registro.estado_credito = estado;
   const lista = leer();
   lista.push(registro);
   escribir(lista);
@@ -94,6 +134,7 @@ export function actualizar(id, datos) {
   if (i < 0) throw new Error('El registro ya no existe.');
   const estado = esEstado(datos.estado_credito) ? datos.estado_credito : lista[i].estado_credito;
   if (estado !== lista[i].estado_credito) lista[i].estado_en = fechaHora();
+  aplicarDesembolso(lista[i], estado);
   lista[i] = { ...lista[i], ...limpiar(datos), estado_credito: estado, editado_en: fechaHora() };
   escribir(lista);
   return lista[i];
@@ -105,8 +146,9 @@ export function cambiarEstado(id, estado) {
   const lista = leer();
   const r = lista.find((x) => x.id === id);
   if (!r) throw new Error('El registro ya no existe.');
+  if (r.estado_credito !== estado) r.estado_en = fechaHora();
+  aplicarDesembolso(r, estado);
   r.estado_credito = estado;
-  r.estado_en = fechaHora();
   escribir(lista);
   return r;
 }
@@ -117,12 +159,12 @@ export function eliminar(id) {
 
 /** Descarga los registros en CSV (separado por ; para Excel en español) */
 export function descargarCSV(lista = listar()) {
-  const cab = ['Fecha y hora', 'Supervisor', 'DNI_Asesor', 'Tipo_Doc_Cliente', 'Doc_Cliente', 'Monto (S/)', 'Status crédito', 'Agencia', 'Analista', 'Comentario', 'Editado'];
+  const cab = ['Fecha y hora', 'Supervisor', 'DNI_Asesor', 'Tipo_Doc_Cliente', 'Doc_Cliente', 'Monto (S/)', 'Status crédito', 'Fecha desembolso', 'Agencia', 'Analista', 'Comentario', 'Editado'];
   const texto = (v) => (v ? `="${v}"` : '""');           // conserva ceros a la izquierda en Excel
   const monto = (v) => (v == null ? '' : Number(v).toFixed(2).replace('.', ','));
   const campo = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const filas = lista.map((r) => [
-    campo(r.fecha_hora), campo(r.supervisor), texto(r.dni_asesor), campo(r.tipo_doc_cliente || ''), texto(r.doc_cliente), monto(r.monto), campo(nombreEstado(r.estado_credito || ESTADO_INICIAL)), campo(r.agencia),
+    campo(r.fecha_hora), campo(r.supervisor), texto(r.dni_asesor), campo(r.tipo_doc_cliente || ''), texto(r.doc_cliente), monto(r.monto), campo(nombreEstado(r.estado_credito || ESTADO_INICIAL)), campo(r.fecha_desembolso || ''), campo(r.agencia),
     campo(r.analista), campo(r.comentario), campo(r.editado_en || ''),
   ].join(';'));
   const csv = '﻿' + [cab.map(campo).join(';'), ...filas].join('\r\n');

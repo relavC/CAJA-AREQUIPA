@@ -19,6 +19,9 @@ const soles = (v) => (v == null || v === '' ? '—' : `S/ ${fmtSoles.format(Numb
 const POR_PAGINA = 15;
 
 /** Desplegable de status del crédito (con color según el valor) */
+const fechaDesembolso = (r) =>
+  r.fecha_desembolso ? esc(store.sinSegundos(r.fecha_desembolso)) : '<span class="muted">—</span>';
+
 const selectEstado = (r) => `
   <select class="estado-select estado--${esc(r.estado_credito)}" data-estado="${esc(r.id)}" aria-label="Status del crédito"
     ${r.estado_en ? `title="Último cambio: ${esc(store.sinSegundos(r.estado_en))}"` : ''}>
@@ -162,7 +165,7 @@ export function render(el) {
     if (!lista.length) {
       tabla.innerHTML = todos
         ? vacio('ri-search-line', 'Sin resultados', 'Ningún registro coincide con los filtros.')
-        : vacio('ri-inbox-line', 'Aún no hay registros', 'Los registros del formulario de Herramientas aparecerán aquí.');
+        : vacio('ri-inbox-line', 'Aún no hay registros', 'Las prospecciones del formulario Registros aparecerán aquí.');
       return;
     }
     const paginas = Math.ceil(lista.length / POR_PAGINA);
@@ -174,7 +177,7 @@ export function render(el) {
       <div class="table-wrap">
         <table class="table table--registros">
           <thead><tr>
-            <th>Status</th><th>Status crédito</th><th>Fecha y hora</th><th>Supervisor</th><th>DNI_Asesor</th><th>Documento cliente</th><th class="num">Monto</th><th>Agencia</th>
+            <th>Status</th><th>Status crédito</th><th>Fecha desembolso</th><th>Fecha y hora</th><th>Supervisor</th><th>DNI_Asesor</th><th>Documento cliente</th><th class="num">Monto</th><th>Agencia</th>
             <th>Analista</th><th>Comentario</th><th class="actions-col">Acciones</th>
           </tr></thead>
           <tbody>
@@ -182,6 +185,7 @@ export function render(el) {
               <tr>
                 <td class="nowrap" data-status="${esc(isoRegistro(r))}">${status(isoRegistro(r))}</td>
                 <td class="nowrap">${selectEstado(r)}</td>
+                <td class="nowrap" data-fecha-desembolso>${fechaDesembolso(r)}</td>
                 <td class="nowrap">${esc(store.sinSegundos(r.fecha_hora))}${r.editado_en ? `<small class="muted-line" title="Editado el ${esc(store.sinSegundos(r.editado_en))}"><i class="ri-edit-line"></i> editado</small>` : ''}</td>
                 <td>${esc(r.supervisor)}</td>
                 <td class="nowrap">${esc(r.dni_asesor)}</td>
@@ -224,6 +228,7 @@ export function render(el) {
       const r = store.cambiarEstado(sel.dataset.estado, sel.value);
       sel.className = `estado-select estado--${r.estado_credito}`;
       sel.title = `Último cambio: ${store.sinSegundos(r.estado_en)}`;
+      sel.closest('tr').querySelector('[data-fecha-desembolso]').innerHTML = fechaDesembolso(r);
       toast(`Status del crédito: ${store.nombreEstado(r.estado_credito)}.`);
       if (f.estado && f.estado !== r.estado_credito) pintar(); // ya no cumple el filtro
     } catch (err) {

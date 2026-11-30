@@ -482,7 +482,7 @@
 /* ---------- Status del crédito (desplegable en la tabla) ---------- */
 .table .estado-select {
   appearance: none; -webkit-appearance: none;
-  min-width: 132px; padding: 0.35rem 1.9rem 0.35rem 0.75rem !important;
+  min-width: 150px; padding: 0.35rem 1.9rem 0.35rem 0.75rem !important;
   border-radius: var(--radius-full) !important; border: 1px solid transparent !important;
   font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer;
   background-repeat: no-repeat; background-position: right 0.6rem center; background-size: 10px;
@@ -496,3 +496,37 @@
 .table .estado-select.estado--PROXIMO      { background-color: #f1ebfd; color: #5b33b6; }
 .table .estado-select option { background: #fff; color: var(--color-text); }
 @media (min-width: 901px) { .toolbar .control.grow { min-width: 240px; } }
+
+.table .muted { color: var(--color-text-muted); }
+
+/* ---------- Resumen con datos reales ---------- */
+.resumen-nota { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.75rem; font-size: var(--fs-xs); color: var(--color-text-muted); }
+.chart-cols__col .chart-cols__bar { background: #9db8dc; }
+.chart-cols__col.is-actual .chart-cols__bar { background: var(--color-primary); }
+.chart-cols__col.is-actual .chart-cols__lbl { color: var(--color-primary); font-weight: 700; }
+.chart-cols__col:last-child .chart-cols__bar { background: #9db8dc; }
+.chart-cols__col.is-actual:last-child .chart-cols__bar { background: var(--color-primary); }
+
+.top3 { display: grid; gap: 0.75rem; }
+.top3__item {
+  display: flex; align-items: center; gap: 0.9rem;
+  padding: 0.85rem 1rem; border-radius: var(--radius-md);
+  background: var(--color-bg-soft); border: 1px solid var(--color-border);
+}
+.top3__pos {
+  width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%;
+  display: grid; place-items: center; font-weight: 800; color: #fff; background: #94a3b8;
+}
+.top3__item--1 .top3__pos { background: #d4a017; }
+.top3__item--2 .top3__pos { background: #8a97a8; }
+.top3__item--3 .top3__pos { background: #b7703a; }
+.top3__item--1 { background: #fffaeb; border-color: #f3e1a6; }
+.top3__info { flex: 1; min-width: 0; display: grid; gap: 0.25rem; }
+.top3__info small, .top3__monto small { font-size: var(--fs-xs); color: var(--color-text-muted); }
+.top3__info strong { font-size: 1.05rem; letter-spacing: 0.02em; }
+.top3__monto { text-align: right; display: grid; }
+.top3__monto strong { font-size: 1.05rem; white-space: nowrap; }
+@media (max-width: 640px) {
+  .kpis { grid-template-columns: 1fr 1fr; }
+  .top3__item { padding: 0.75rem; gap: 0.6rem; }
+}

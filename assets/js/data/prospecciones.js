@@ -256,3 +256,19 @@ export const AGENCIAS = [
   'ZAPALLAL',
   'ZARATE',
 ];
+
+/** Zonas (se usarán al crear usuarios: supervisor y jefe zonal) */
+export const ZONAS = [
+  'AREQUIPA I',
+  'AREQUIPA II',
+  'AYACUCHO',
+  'CENTRO',
+  'ORIENTE',
+  'CAJAMARCA',
+  'CUSCO',
+  'PUERTO MALDONADO',
+  'ICA',
+  'JULIACA',
+  'TACNA',
+  'LIMA',
+];

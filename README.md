@@ -1,12 +1,13 @@
 # SEJ Partners — Portal interno + Dashboard de créditos
 
-> **Estado actual (modo demo, sin base de datos)**
-> - Página principal: solo el slider (análisis de datos y créditos Caja Arequipa, gráficos referenciales).
-> - Menú: Inicio · Herramientas · Dashboard.
-> - Herramientas (`pages/herramientas.html`): registro de prospecciones para supervisores de venta (SDV, DNI_Asesor, documento del cliente (DNI, RUC o carnet de extranjería), monto S/, agencia, analista, comentario; fecha y hora automática). Listas en `assets/js/data/prospecciones.js`.
-> - Dashboard → **Registros**: tabla de prospecciones con status de crédito editable (Referido, Pendiente, Desembolsado, Perdido, Próximo), búsqueda, filtros, nuevo, editar, eliminar y descarga CSV. Almacenamiento en `assets/js/services/prospecciones.js` (hoy localStorage; ahí se conectará la base de datos).
-> - Dashboard: acceso con **admin / admin** (`assets/js/services/auth-local.js`), muestra datos referenciales.
-> - La versión con Supabase quedó en `assets/js/dashboard/app.supabase.js` y `services/auth.js` para retomarla luego.
+> **Estado actual (sin base de datos todavía)**
+> - Página principal: solo el slider. Menú: Inicio · Registros · Dashboard.
+> - **Registros** (`pages/registros.html`): formulario de prospecciones (SDV, DNI_Asesor, documento del cliente DNI/RUC/CE, monto S/, agencia, analista, comentario; fecha y hora automática). Listas en `assets/js/data/prospecciones.js` (supervisores, agencias, zonas).
+> - Dashboard (acceso temporal **admin / admin**):
+>   - **Resumen**: monto desembolsado, meta del mes, % de avance, créditos prospectados, desembolsos por mes y top 3 asesores (datos reales).
+>   - **Prospecciones**: tabla con status por horas, status de crédito editable, fecha_desembolso automática, búsqueda, filtros, nuevo/editar/eliminar y CSV.
+> - Datos en `assets/js/services/prospecciones.js` (hoy en el navegador; ahí se conectará la base de datos).
+> - Roles y accesos acordados: `docs/ROLES-Y-ACCESOS.md`. La versión anterior con Supabase quedó en `assets/js/dashboard/app.supabase.js`.
 
 
 Portal interno (landing) para supervisores y jefatura, con login y dashboard conectado a **Supabase**.
