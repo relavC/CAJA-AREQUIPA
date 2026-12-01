@@ -28,10 +28,15 @@ El archivo se puede volver a ejecutar sin perder datos (por ejemplo, tras una ac
 
 Necesaria para que el admin cree usuarios y restablezca contraseñas desde **Dashboard → Usuarios**.
 
-1. **Edge Functions → Deploy a new function → Via Editor**.
-2. Nombre: **`admin-usuarios`** (exacto).
-3. Borra el ejemplo y pega todo [`supabase/functions/admin-usuarios/index.ts`](supabase/functions/admin-usuarios/index.ts) → **Deploy**.
-4. En la configuración de la función, **desactiva "Verify JWT"** (*Enforce JWT verification*): la función ya comprueba por sí misma que quien llama es un admin activo.
+1. Copia todo el contenido de [`supabase/functions/admin-usuarios/index.ts`](supabase/functions/admin-usuarios/index.ts) (Ctrl + A, Ctrl + C).
+2. Supabase → **Edge Functions** → botón **Deploy a new function** → **Via Editor**.
+3. En el editor, borra el código de ejemplo y pega el copiado.
+4. En el campo **Function name** (junto al editor) borra el nombre de ejemplo y escribe exactamente **`admin-usuarios`** (minúsculas, con guion).
+5. Clic en **Deploy function** y espera la confirmación.
+6. Entra a la función → pestaña **Details / Settings** → **desactiva "Verify JWT"** (*Enforce JWT verification*) → guarda.
+   Es seguro: la función ya comprueba por sí misma que quien llama es un admin activo. Si queda activado, la página muestra
+   *"No se pudo conectar con la función admin-usuarios"*.
+7. En el Dashboard recarga (F5) y crea el usuario.
 
 La función usa la llave secreta que Supabase le da en el servidor: **nunca** hay que pegarla en la página.
 

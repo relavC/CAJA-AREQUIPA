@@ -40,7 +40,8 @@ async function funcionUsuarios(body) {
       if (detalle?.error) mensaje = detalle.error;
     } catch { /* sin detalle */ }
     if (/Failed to send|not found|404/i.test(mensaje)) {
-      mensaje = 'La función "admin-usuarios" no está publicada en Supabase (ver GUIA-SUPABASE.md).';
+      mensaje = 'No se pudo conectar con la función "admin-usuarios". Revisa en Supabase → Edge Functions que esté publicada '
+        + 'con ese nombre exacto y con "Verify JWT" desactivado (ver GUIA-SUPABASE.md, paso 4).';
     }
     throw new Error(mensaje);
   }
