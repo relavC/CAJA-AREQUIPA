@@ -22,22 +22,49 @@ const cors = {
 const responder = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
+/** Lee una llave: primero el nombre clásico; si no, la primera del JSON del sistema nuevo de llaves */
+function leerLlave(clasica: string, nuevas: string): string | undefined {
+  const v = Deno.env.get(clasica);
+  if (v) return v;
+  const json = Deno.env.get(nuevas);
+  if (!json) return undefined;
+  try {
+    const obj = JSON.parse(json);
+    if (typeof obj === 'string') return obj;
+    if (Array.isArray(obj)) return obj[0];
+    return obj.default ?? Object.values(obj)[0] as string;
+  } catch {
+    return json;
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return responder({ error: 'Método no permitido' }, 405);
 
   try {
     const url = Deno.env.get('SUPABASE_URL')!;
-    const llave = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-    const admin = createClient(url, llave, { auth: { persistSession: false, autoRefreshToken: false } });
+    const llaveSecreta = leerLlave('SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEYS');
+    const llavePublica = leerLlave('SUPABASE_ANON_KEY', 'SUPABASE_PUBLISHABLE_KEYS');
+    if (!llaveSecreta || !llavePublica) {
+      return responder({ error: 'La función no encuentra las llaves del proyecto (variables de entorno de Supabase).' }, 500);
+    }
+    const admin = createClient(url, llaveSecreta, { auth: { persistSession: false, autoRefreshToken: false } });
 
     // 1. ¿Quién llama? (token de la sesión del usuario)
-    const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
-    const { data: { user } } = await admin.auth.getUser(token);
-    if (!user) return responder({ error: 'Sesión no válida. Vuelve a ingresar.' }, 401);
+    const authHeader = req.headers.get('Authorization') ?? '';
+    const token = authHeader.replace(/^Bearer\s+/i, '');
+    const { data: { user }, error: eUser } = await admin.auth.getUser(token);
+    if (!user) return responder({ error: `Sesión no válida. Vuelve a ingresar. ${eUser?.message ?? ''}`.trim() }, 401);
 
-    // 2. ¿Es administrador activo?
-    const { data: yo } = await admin.from('perfiles').select('rol, activo').eq('id', user.id).maybeSingle();
+    // 2. ¿Es administrador activo? Se lee con la propia sesión del usuario
+    //    (la regla RLS permite que cada uno vea su perfil).
+    const comoUsuario = createClient(url, llavePublica, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
+    const { data: yo, error: ePerfil } = await comoUsuario.from('perfiles').select('rol, activo').eq('id', user.id).maybeSingle();
+    if (ePerfil) return responder({ error: `No se pudo leer tu perfil: ${ePerfil.message}` }, 500);
     if (!yo || yo.rol !== 'admin' || !yo.activo) {
       return responder({ error: 'Solo el administrador puede gestionar usuarios.' }, 403);
     }
