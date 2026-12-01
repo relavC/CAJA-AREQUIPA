@@ -1,268 +1,319 @@
 -- =====================================================================
---  SEJ PARTNERS — BASE DE DATOS DEL DASHBOARD (Supabase / PostgreSQL)
---  Cómo usar: Supabase → SQL Editor → New query → pega TODO → Run.
---  Se puede volver a ejecutar sin perder datos (usa "if not exists").
+--  SEJ PARTNERS — Base de datos de PROSPECCIONES (Supabase / PostgreSQL)
+--
+--  Cómo usarlo:
+--    Supabase → SQL Editor → New query → pega TODO este archivo → Run.
+--    Se puede ejecutar más de una vez sin romper nada.
+--
+--  Roles (ver docs/ROLES-Y-ACCESOS.md):
+--    supervisor · jefe (zonal) · gerente · admin
+--  La seguridad la aplica la base de datos (RLS): aunque alguien
+--  manipule la página, solo puede ver o cambiar lo que su rol permite.
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
--- 1. TABLAS
+-- 1. ZONAS
 -- ---------------------------------------------------------------------
-
--- Regiones del cuadro de avance (el "orden" define cómo se listan)
-create table if not exists public.regiones (
+create table if not exists public.zonas (
   nombre text primary key,
   orden  int  not null default 0
 );
 
--- Agencia de desembolso -> Región del cuadro
-create table if not exists public.agencia_region (
-  agencia text primary key,
-  region  text not null references public.regiones(nombre)
-            on update cascade on delete cascade
-);
-
--- Feriados (no cuentan como días útiles)
-create table if not exists public.feriados (
-  fecha       date primary key,
-  descripcion text
-);
-
--- Cuota (meta) mensual por región — la edita el administrador
-create table if not exists public.cuotas (
-  periodo date    not null,               -- primer día del mes, ej. 2026-10-01
-  region  text    not null references public.regiones(nombre)
-            on update cascade on delete cascade,
-  cuota   numeric(14,2) not null default 0,
-  primary key (periodo, region)
-);
-
--- Meta mensual por supervisor (código de asesor del Excel)
-create table if not exists public.metas_supervisor (
-  periodo       date not null,
-  codigo_asesor text not null,
-  meta_monto    numeric(14,2) not null default 0,
-  meta_numero   int not null default 0,
-  primary key (periodo, codigo_asesor)
-);
-
--- Perfil de cada usuario (el login lo maneja Supabase Auth)
-create table if not exists public.perfiles (
-  id            uuid primary key references auth.users(id) on delete cascade,
-  usuario       text not null unique,
-  nombre        text not null,
-  rol           text not null check (rol in ('admin', 'jefe', 'supervisor')),
-  codigo_asesor text,                     -- solo supervisores: su CÓDIGO ASESOR del Excel
-  activo        boolean not null default true,
-  creado_en     timestamptz not null default now()
-);
-
--- Créditos (una fila por fila de la hoja SEJ)
-create table if not exists public.creditos (
-  id                  bigint generated always as identity primary key,
-  periodo             date not null,
-  region_asesor       text,
-  agencia_asesor      text,
-  coordinador         text,
-  asesor              text,
-  cargo               text,
-  meta_monto          numeric,
-  meta_numero         numeric,
-  observaciones       text,
-  dni_cliente         text,
-  nombre_cliente      text,
-  fecha_registro      date,
-  tipo_cliente        text,
-  monto_desembolsado  numeric(14,2),
-  tipo_credito        text,
-  fecha_desembolso    date,
-  region_desembolso   text,
-  agencia_desembolso  text,
-  analista            text,
-  cuenta              text,
-  operacion           text,
-  nro_solicitud       text,
-  tea                 numeric,
-  resultado_visita    text,
-  codigo_asesor       text,
-  dni_asesor          text,
-  codigo_pyv          text,
-  fecha_ingreso       date,
-  nuevos              int,
-  valido              text,
-  sustento            text,
-  cargado_en          timestamptz not null default now()
-);
-create index if not exists creditos_periodo_idx on public.creditos (periodo);
-create index if not exists creditos_codigo_idx  on public.creditos (codigo_asesor);
-
--- Historial de cargas de Excel
-create table if not exists public.cargas (
-  id        bigint generated always as identity primary key,
-  periodo   date not null,
-  archivo   text,
-  filas     int  not null,
-  usuario   uuid default auth.uid(),
-  creado_en timestamptz not null default now()
-);
-
--- ---------------------------------------------------------------------
--- 2. FUNCIONES DE APOYO (quién soy y qué rol tengo)
--- ---------------------------------------------------------------------
-create or replace function public.mi_rol() returns text
-language sql stable security definer set search_path = public as $$
-  select rol from public.perfiles where id = auth.uid() and activo
-$$;
-
-create or replace function public.mi_codigo() returns text
-language sql stable security definer set search_path = public as $$
-  select upper(trim(codigo_asesor)) from public.perfiles where id = auth.uid() and activo
-$$;
-
-create or replace function public.es_admin() returns boolean
-language sql stable security definer set search_path = public as $$
-  select coalesce(public.mi_rol() = 'admin', false)
-$$;
-
--- Admin y jefe ven todo
-create or replace function public.ve_todo() returns boolean
-language sql stable security definer set search_path = public as $$
-  select coalesce(public.mi_rol() in ('admin', 'jefe'), false)
-$$;
-
--- ---------------------------------------------------------------------
--- 3. SEGURIDAD POR FILA (RLS): lo que cada rol puede ver y cambiar
--- ---------------------------------------------------------------------
-alter table public.regiones         enable row level security;
-alter table public.agencia_region   enable row level security;
-alter table public.feriados         enable row level security;
-alter table public.cuotas           enable row level security;
-alter table public.metas_supervisor enable row level security;
-alter table public.perfiles         enable row level security;
-alter table public.creditos         enable row level security;
-alter table public.cargas           enable row level security;
-
--- Borra políticas anteriores (para poder re-ejecutar el script)
-do $$
-declare p record;
-begin
-  for p in select policyname, tablename from pg_policies
-           where schemaname = 'public'
-             and tablename in ('regiones','agencia_region','feriados','cuotas',
-                               'metas_supervisor','perfiles','creditos','cargas')
-  loop
-    execute format('drop policy %I on public.%I', p.policyname, p.tablename);
-  end loop;
-end $$;
-
--- Créditos: supervisor solo los suyos; jefe y admin todos. Solo el admin escribe.
-create policy creditos_ver on public.creditos for select to authenticated
-  using (public.ve_todo()
-         or (public.mi_rol() = 'supervisor' and upper(trim(codigo_asesor)) = public.mi_codigo()));
-create policy creditos_admin_ins on public.creditos for insert to authenticated with check (public.es_admin());
-create policy creditos_admin_upd on public.creditos for update to authenticated using (public.es_admin()) with check (public.es_admin());
-create policy creditos_admin_del on public.creditos for delete to authenticated using (public.es_admin());
-
--- Tablas de configuración: todos los usuarios activos leen, solo el admin escribe
-create policy regiones_ver on public.regiones for select to authenticated using (public.mi_rol() is not null);
-create policy regiones_admin on public.regiones for all to authenticated using (public.es_admin()) with check (public.es_admin());
-
-create policy agencias_ver on public.agencia_region for select to authenticated using (public.mi_rol() is not null);
-create policy agencias_admin on public.agencia_region for all to authenticated using (public.es_admin()) with check (public.es_admin());
-
-create policy feriados_ver on public.feriados for select to authenticated using (public.mi_rol() is not null);
-create policy feriados_admin on public.feriados for all to authenticated using (public.es_admin()) with check (public.es_admin());
-
-create policy cuotas_ver on public.cuotas for select to authenticated using (public.mi_rol() is not null);
-create policy cuotas_admin on public.cuotas for all to authenticated using (public.es_admin()) with check (public.es_admin());
-
--- Metas por supervisor: cada supervisor ve la suya; jefe y admin todas
-create policy metas_ver on public.metas_supervisor for select to authenticated
-  using (public.ve_todo() or upper(trim(codigo_asesor)) = public.mi_codigo());
-create policy metas_admin on public.metas_supervisor for all to authenticated using (public.es_admin()) with check (public.es_admin());
-
--- Perfiles: cada uno ve el suyo; jefe y admin ven todos; solo el admin modifica
-create policy perfiles_ver on public.perfiles for select to authenticated
-  using (id = auth.uid() or public.ve_todo());
-create policy perfiles_admin on public.perfiles for all to authenticated using (public.es_admin()) with check (public.es_admin());
-
--- Historial de cargas
-create policy cargas_ver on public.cargas for select to authenticated using (public.ve_todo());
-create policy cargas_admin on public.cargas for insert to authenticated with check (public.es_admin());
-
--- ---------------------------------------------------------------------
--- 4. CARGA DEL EXCEL (reemplaza el mes completo en una sola operación)
---    Si algo falla, no se borra nada (todo o nada).
--- ---------------------------------------------------------------------
-create or replace function public.cargar_creditos(p_periodo date, p_archivo text, p_filas jsonb)
-returns int
-language plpgsql security definer set search_path = public as $$
-declare
-  n int;
-begin
-  if not public.es_admin() then
-    raise exception 'Solo el administrador puede cargar data';
-  end if;
-
-  delete from public.creditos where periodo = p_periodo;
-
-  insert into public.creditos (
-    periodo, region_asesor, agencia_asesor, coordinador, asesor, cargo, meta_monto, meta_numero,
-    observaciones, dni_cliente, nombre_cliente, fecha_registro, tipo_cliente, monto_desembolsado,
-    tipo_credito, fecha_desembolso, region_desembolso, agencia_desembolso, analista, cuenta,
-    operacion, nro_solicitud, tea, resultado_visita, codigo_asesor, dni_asesor, codigo_pyv,
-    fecha_ingreso, nuevos, valido, sustento)
-  select
-    p_periodo, r.region_asesor, r.agencia_asesor, r.coordinador, r.asesor, r.cargo, r.meta_monto, r.meta_numero,
-    r.observaciones, r.dni_cliente, r.nombre_cliente, r.fecha_registro, r.tipo_cliente, r.monto_desembolsado,
-    r.tipo_credito, r.fecha_desembolso, r.region_desembolso, r.agencia_desembolso, r.analista, r.cuenta,
-    r.operacion, r.nro_solicitud, r.tea, r.resultado_visita, r.codigo_asesor, r.dni_asesor, r.codigo_pyv,
-    r.fecha_ingreso, r.nuevos, r.valido, r.sustento
-  from jsonb_populate_recordset(null::public.creditos, p_filas) as r;
-
-  get diagnostics n = row_count;
-  insert into public.cargas (periodo, archivo, filas) values (p_periodo, p_archivo, n);
-  return n;
-end $$;
-
-revoke execute on function public.cargar_creditos(date, text, jsonb) from public, anon;
-grant  execute on function public.cargar_creditos(date, text, jsonb) to authenticated;
-
--- Último mes con data que el usuario puede ver (respeta RLS)
-create or replace function public.ultimo_periodo() returns date
-language sql stable as $$
-  select max(periodo) from public.creditos
-$$;
-
--- ---------------------------------------------------------------------
--- 5. DATOS INICIALES (tomados de tu script)
--- ---------------------------------------------------------------------
-insert into public.regiones (nombre, orden) values
-  ('AREQUIPA', 1), ('AYACUCHO', 2), ('CENTRO', 3), ('ORIENTE', 4), ('CAJAMARCA', 5),
-  ('CUSCO', 6), ('PUERTO MALDONADO', 7), ('ICA', 8), ('JULIACA', 9), ('TACNA', 10), ('LIMA', 11)
+insert into public.zonas (nombre, orden) values
+  ('AREQUIPA I', 1), ('AREQUIPA II', 2), ('AYACUCHO', 3), ('CENTRO', 4),
+  ('ORIENTE', 5), ('CAJAMARCA', 6), ('CUSCO', 7), ('PUERTO MALDONADO', 8),
+  ('ICA', 9), ('JULIACA', 10), ('TACNA', 11), ('LIMA', 12)
 on conflict (nombre) do nothing;
 
-insert into public.agencia_region (agencia, region) values
-  ('SIGLO XX','AREQUIPA'), ('ALTO LIBERTAD','AREQUIPA'), ('CAYMA','AREQUIPA'),
-  ('CIUDAD MUNICIPAL','AREQUIPA'), ('TENIENTE FERRE','AREQUIPA'), ('YURA','AREQUIPA'),
-  ('LA JOYA','AREQUIPA'), ('SOCABAYA','AREQUIPA'),
-  ('HUAMANGA','AYACUCHO'), ('HUANTA','AYACUCHO'), ('SAN JUAN BAUTISTA','AYACUCHO'),
-  ('CHILCA','CENTRO'), ('CIUDAD UNIVERSITARIA','CENTRO'), ('HUANCAYO-EL TAMBO','CENTRO'), ('REAL','CENTRO'),
-  ('TOCACHE','ORIENTE'), ('2 DE MAYO','ORIENTE'), ('IQUITOS','ORIENTE'),
-  ('CAJAMARCA','CAJAMARCA'), ('CAJAMARCA II','CAJAMARCA'), ('CELENDIN','CAJAMARCA'), ('CHOTA','CAJAMARCA'),
-  ('ICA II','ICA'), ('PISCO','ICA'), ('PARCONA','ICA'),
-  ('JULIACA','JULIACA'), ('BOLOGNESI','JULIACA'), ('AZANGARO','JULIACA'), ('HUANCANE','JULIACA'),
-  ('LAS MERCEDES','JULIACA'), ('SANDIA','JULIACA'), ('TUPAC AMARU','JULIACA'), ('OVALO VILCAPAZA','JULIACA'),
-  ('SANTA ROSA','TACNA'), ('OVALO BALTA','TACNA'), ('PINTO','TACNA'),
-  ('ALFREDO MENDIOLA','LIMA'), ('LOS OLIVOS','LIMA')
-on conflict (agencia) do nothing;
+-- ---------------------------------------------------------------------
+-- 2. PERFILES (un perfil por usuario de Supabase Auth)
+--    El usuario inicia sesión con su DNI (internamente DNI@sejpartners.pe).
+--    Las contraseñas las guarda Supabase Auth cifradas: no están aquí.
+-- ---------------------------------------------------------------------
+create table if not exists public.perfiles (
+  id              uuid primary key references auth.users (id) on delete cascade,
+  dni             text not null unique check (dni ~ '^[0-9]{8}$'),
+  nombre          text not null check (length(trim(nombre)) > 0),
+  rol             text not null check (rol in ('admin', 'gerente', 'jefe', 'supervisor')),
+  zona            text references public.zonas (nombre) on update cascade,
+  ve_todas_zonas  boolean not null default false,   -- solo aplica al jefe
+  activo          boolean not null default true,    -- se desactiva, no se borra
+  creado_en       timestamptz not null default now(),
+  constraint zona_obligatoria check (rol not in ('jefe', 'supervisor') or zona is not null)
+);
 
-insert into public.cuotas (periodo, region, cuota) values
-  ('2026-10-01','AREQUIPA',600000), ('2026-10-01','AYACUCHO',750000), ('2026-10-01','CENTRO',1000000),
-  ('2026-10-01','ORIENTE',300000), ('2026-10-01','CAJAMARCA',800000), ('2026-10-01','CUSCO',750000),
-  ('2026-10-01','PUERTO MALDONADO',750000), ('2026-10-01','ICA',300000), ('2026-10-01','JULIACA',1700000),
-  ('2026-10-01','TACNA',500000), ('2026-10-01','LIMA',350000)
-on conflict (periodo, region) do nothing;
+-- ---------------------------------------------------------------------
+-- 3. FUNCIONES DE APOYO PARA LOS PERMISOS
+--    (security definer: leen el perfil sin depender de RLS)
+-- ---------------------------------------------------------------------
+create or replace function public.mi_rol()
+returns text language sql stable security definer set search_path = public as $$
+  select rol from public.perfiles where id = auth.uid() and activo;
+$$;
 
-insert into public.feriados (fecha, descripcion) values
-  ('2026-10-08', 'Combate de Angamos')
-on conflict (fecha) do nothing;
+create or replace function public.es_rol(variadic roles text[])
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce(public.mi_rol() = any (roles), false);
+$$;
+
+-- ¿El usuario conectado es un jefe activo que puede ver esta zona?
+create or replace function public.jefe_ve_zona(z text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.perfiles
+    where id = auth.uid() and activo and rol = 'jefe' and (ve_todas_zonas or zona = z)
+  );
+$$;
+
+-- ---------------------------------------------------------------------
+-- 4. PROSPECCIONES (lo que se registra en la página "Registros")
+-- ---------------------------------------------------------------------
+create table if not exists public.prospecciones (
+  id                 uuid primary key default gen_random_uuid(),
+  supervisor_id      uuid not null references public.perfiles (id),
+  supervisor_nombre  text not null,
+  zona               text references public.zonas (nombre) on update cascade,
+  dni_asesor         text not null check (dni_asesor ~ '^[0-9]{8}$'),
+  tipo_doc_cliente   text not null check (tipo_doc_cliente in ('DNI', 'RUC', 'CE')),
+  doc_cliente        text not null,
+  monto              numeric(14, 2) not null check (monto > 0),
+  agencia            text not null check (length(trim(agencia)) > 0),
+  analista           text not null check (length(trim(analista)) > 0),
+  comentario         text not null check (length(trim(comentario)) > 0),
+  estado_credito     text not null default 'REFERIDO'
+                     check (estado_credito in ('REFERIDO', 'PENDIENTE', 'DESEMBOLSADO', 'PERDIDO', 'PROXIMO')),
+  estado_en          timestamptz,            -- último cambio de status
+  fecha_desembolso   timestamptz,            -- se llena sola al pasar a DESEMBOLSADO
+  registrado_en      timestamptz not null default now(),
+  editado_en         timestamptz,
+  creado_por         uuid default auth.uid(),
+  constraint doc_cliente_valido check (
+       (tipo_doc_cliente = 'DNI' and doc_cliente ~ '^[0-9]{8}$')
+    or (tipo_doc_cliente = 'RUC' and doc_cliente ~ '^[0-9]{11}$')
+    or (tipo_doc_cliente = 'CE'  and doc_cliente ~ '^[A-Z0-9]{9,12}$')
+  ),
+  constraint desembolso_coherente check ((estado_credito = 'DESEMBOLSADO') = (fecha_desembolso is not null))
+);
+
+create index if not exists prospecciones_supervisor_idx on public.prospecciones (supervisor_id);
+create index if not exists prospecciones_zona_idx       on public.prospecciones (zona);
+create index if not exists prospecciones_registro_idx   on public.prospecciones (registrado_en desc);
+create index if not exists prospecciones_desembolso_idx on public.prospecciones (fecha_desembolso) where fecha_desembolso is not null;
+
+-- Reglas automáticas: dueño del registro, zona, fechas y fecha_desembolso
+create or replace function public.prospecciones_antes()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  sup public.perfiles;
+begin
+  if tg_op = 'INSERT' then
+    new.registrado_en := now();
+    new.creado_por    := auth.uid();
+    new.editado_en    := null;
+    -- El supervisor siempre registra a su propio nombre
+    if public.mi_rol() = 'supervisor' then
+      new.supervisor_id := auth.uid();
+    end if;
+  else
+    -- Campos que nunca cambian
+    new.id            := old.id;
+    new.registrado_en := old.registrado_en;
+    new.creado_por    := old.creado_por;
+    -- Solo el admin puede reasignar el registro a otro supervisor
+    if new.supervisor_id is distinct from old.supervisor_id and coalesce(public.mi_rol(), '') <> 'admin' then
+      new.supervisor_id := old.supervisor_id;
+    end if;
+    -- "Editado" solo si cambian los datos (no el status)
+    if (new.supervisor_id, new.dni_asesor, new.tipo_doc_cliente, new.doc_cliente, new.monto,
+        new.agencia, new.analista, new.comentario)
+       is distinct from
+       (old.supervisor_id, old.dni_asesor, old.tipo_doc_cliente, old.doc_cliente, old.monto,
+        old.agencia, old.analista, old.comentario) then
+      new.editado_en := now();
+    else
+      new.editado_en := old.editado_en;
+    end if;
+  end if;
+
+  -- Nombre y zona del supervisor (se fijan al crear o al reasignar)
+  if tg_op = 'INSERT' or new.supervisor_id is distinct from old.supervisor_id then
+    select * into sup from public.perfiles where id = new.supervisor_id;
+    if sup.id is null or sup.rol <> 'supervisor' then
+      raise exception 'El registro debe pertenecer a un supervisor válido.';
+    end if;
+    new.supervisor_nombre := sup.nombre;
+    new.zona              := sup.zona;
+  else
+    new.supervisor_nombre := old.supervisor_nombre;
+    new.zona              := old.zona;
+  end if;
+
+  -- Limpieza de textos
+  new.doc_cliente := upper(trim(new.doc_cliente));
+  new.agencia     := trim(new.agencia);
+  new.analista    := trim(new.analista);
+  new.comentario  := trim(new.comentario);
+
+  -- Status del crédito y fecha_desembolso
+  if tg_op = 'INSERT' or new.estado_credito is distinct from old.estado_credito then
+    new.estado_en := case when tg_op = 'INSERT' then null else now() end;
+    new.fecha_desembolso := case when new.estado_credito = 'DESEMBOLSADO' then now() else null end;
+  else
+    new.estado_en        := old.estado_en;
+    new.fecha_desembolso := old.fecha_desembolso;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists prospecciones_antes on public.prospecciones;
+create trigger prospecciones_antes
+  before insert or update on public.prospecciones
+  for each row execute function public.prospecciones_antes();
+
+-- ---------------------------------------------------------------------
+-- 5. METAS (por mes; a supervisores y a jefes)
+-- ---------------------------------------------------------------------
+create table if not exists public.metas (
+  id              uuid primary key default gen_random_uuid(),
+  periodo         date not null check (extract(day from periodo) = 1),  -- primer día del mes
+  usuario_id      uuid not null references public.perfiles (id) on delete cascade,
+  monto           numeric(14, 2) not null check (monto >= 0),
+  asignado_por    uuid default auth.uid(),
+  actualizado_en  timestamptz not null default now(),
+  unique (periodo, usuario_id)
+);
+
+-- ¿Puede el usuario conectado asignar meta a este usuario?
+--   admin y gerente: a supervisores y jefes · jefe: a supervisores de su zona
+create or replace function public.puede_asignar_meta(p_usuario uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select case
+    when public.es_rol('admin', 'gerente') then
+      exists (select 1 from public.perfiles t where t.id = p_usuario and t.rol in ('supervisor', 'jefe'))
+    when public.es_rol('jefe') then
+      exists (select 1 from public.perfiles t join public.perfiles j on j.id = auth.uid()
+              where t.id = p_usuario and t.rol = 'supervisor' and t.zona = j.zona)
+    else false
+  end;
+$$;
+
+-- ¿Puede ver la meta de este usuario?
+create or replace function public.puede_ver_meta(p_usuario uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select case
+    when public.es_rol('admin', 'gerente') then true
+    when public.es_rol('jefe') then
+      p_usuario = auth.uid()
+      or exists (select 1 from public.perfiles t
+                 where t.id = p_usuario and t.rol = 'supervisor' and public.jefe_ve_zona(t.zona))
+    when public.es_rol('supervisor') then p_usuario = auth.uid()
+    else false
+  end;
+$$;
+
+create or replace function public.metas_antes()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  new.asignado_por   := auth.uid();
+  new.actualizado_en := now();
+  new.periodo        := date_trunc('month', new.periodo)::date;
+  return new;
+end;
+$$;
+
+drop trigger if exists metas_antes on public.metas;
+create trigger metas_antes
+  before insert or update on public.metas
+  for each row execute function public.metas_antes();
+
+-- ---------------------------------------------------------------------
+-- 6. PERMISOS (Row Level Security)
+-- ---------------------------------------------------------------------
+alter table public.zonas         enable row level security;
+alter table public.perfiles      enable row level security;
+alter table public.prospecciones enable row level security;
+alter table public.metas         enable row level security;
+
+-- Nadie sin sesión ve nada
+revoke all on public.zonas, public.perfiles, public.prospecciones, public.metas from anon;
+grant select, insert, update, delete on public.zonas, public.perfiles, public.prospecciones, public.metas to authenticated;
+
+-- ZONAS: todos los usuarios las ven; solo el admin las cambia
+drop policy if exists zonas_ver on public.zonas;
+create policy zonas_ver on public.zonas for select to authenticated using (public.mi_rol() is not null);
+drop policy if exists zonas_admin on public.zonas;
+create policy zonas_admin on public.zonas for all to authenticated
+  using (public.es_rol('admin')) with check (public.es_rol('admin'));
+
+-- PERFILES: cada uno ve el suyo; admin y gerente ven todos;
+--           el jefe ve a los supervisores de su zona. Solo el admin modifica.
+drop policy if exists perfiles_ver on public.perfiles;
+create policy perfiles_ver on public.perfiles for select to authenticated using (
+  id = auth.uid()
+  or public.es_rol('admin', 'gerente')
+  or (rol = 'supervisor' and public.jefe_ve_zona(zona))
+);
+drop policy if exists perfiles_admin on public.perfiles;
+create policy perfiles_admin on public.perfiles for all to authenticated
+  using (public.es_rol('admin')) with check (public.es_rol('admin'));
+
+-- PROSPECCIONES
+drop policy if exists prospecciones_ver on public.prospecciones;
+create policy prospecciones_ver on public.prospecciones for select to authenticated using (
+  public.es_rol('admin', 'gerente')
+  or (public.es_rol('supervisor') and supervisor_id = auth.uid())
+  or public.jefe_ve_zona(zona)
+);
+drop policy if exists prospecciones_crear on public.prospecciones;
+create policy prospecciones_crear on public.prospecciones for insert to authenticated with check (
+  public.es_rol('admin')
+  or (public.es_rol('supervisor') and supervisor_id = auth.uid())
+);
+drop policy if exists prospecciones_editar on public.prospecciones;
+create policy prospecciones_editar on public.prospecciones for update to authenticated
+  using (public.es_rol('admin') or (public.es_rol('supervisor') and supervisor_id = auth.uid()))
+  with check (public.es_rol('admin') or (public.es_rol('supervisor') and supervisor_id = auth.uid()));
+drop policy if exists prospecciones_eliminar on public.prospecciones;
+create policy prospecciones_eliminar on public.prospecciones for delete to authenticated
+  using (public.es_rol('admin') or (public.es_rol('supervisor') and supervisor_id = auth.uid()));
+
+-- METAS
+drop policy if exists metas_ver on public.metas;
+create policy metas_ver on public.metas for select to authenticated using (public.puede_ver_meta(usuario_id));
+drop policy if exists metas_crear on public.metas;
+create policy metas_crear on public.metas for insert to authenticated with check (public.puede_asignar_meta(usuario_id));
+drop policy if exists metas_editar on public.metas;
+create policy metas_editar on public.metas for update to authenticated
+  using (public.puede_asignar_meta(usuario_id)) with check (public.puede_asignar_meta(usuario_id));
+drop policy if exists metas_eliminar on public.metas;
+create policy metas_eliminar on public.metas for delete to authenticated using (public.puede_asignar_meta(usuario_id));
+
+-- ---------------------------------------------------------------------
+-- 7. TOP 3 ASESORES DEL MES
+--    Supervisor: entre sus propios registros. Jefe, gerente y admin: global.
+--    (Los meses se cuentan en hora de Lima.)
+-- ---------------------------------------------------------------------
+create or replace function public.top_asesores(p_periodo date)
+returns table (dni_asesor text, monto numeric, creditos int)
+language sql stable security definer set search_path = public as $$
+  select p.dni_asesor, sum(p.monto) as monto, count(*)::int as creditos
+  from public.prospecciones p
+  where public.mi_rol() is not null
+    and p.estado_credito = 'DESEMBOLSADO'
+    and (p.fecha_desembolso at time zone 'America/Lima') >= date_trunc('month', p_periodo::timestamp)
+    and (p.fecha_desembolso at time zone 'America/Lima') <  date_trunc('month', p_periodo::timestamp) + interval '1 month'
+    and (public.mi_rol() <> 'supervisor' or p.supervisor_id = auth.uid())
+  group by p.dni_asesor
+  order by monto desc, creditos desc
+  limit 3;
+$$;
+
+-- Las funciones solo las usan usuarios con sesión
+revoke execute on function public.mi_rol(), public.es_rol(text[]), public.jefe_ve_zona(text),
+  public.puede_asignar_meta(uuid), public.puede_ver_meta(uuid), public.top_asesores(date)
+  from public, anon;
+grant execute on function public.mi_rol(), public.es_rol(text[]), public.jefe_ve_zona(text),
+  public.puede_asignar_meta(uuid), public.puede_ver_meta(uuid), public.top_asesores(date)
+  to authenticated;
