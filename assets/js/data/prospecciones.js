@@ -1,23 +1,7 @@
 /* =========================================================
    DATOS DEL FORMULARIO DE PROSPECCIONES
-   Para agregar o quitar un supervisor o agencia, edita estas listas.
+   Agencias y zonas. Los supervisores salen de los usuarios que crea el admin.
    ========================================================= */
-
-/** Supervisores de venta (SDV) */
-export const SUPERVISORES = [
-  'LADY MADELEINE GARCIA MORA',
-  'ROXANA SONCO PUMALEQUE',
-  'KATIA MARIENE CESPEDES VALENCIA',
-  'EDWIN QUISPE QUISOCALA',
-  'EMILY ROJAS ALAVE',
-  'YAN ROBERT PEÑA GUERRERO',
-  'FRANZ ADAMS YANCE ARANDA',
-  'HILDAURA AMALIA GONZALES FERNANDEZ',
-  'ROBERTO CARLOS SOTELO',
-  'JOEL CARDENAS VIENA',
-  'LUCY GRACE MUÑOZ PALOMINO',
-  'YESENIA NATHALIA CASTILLO PEREZ',
-];
 
 /** Agencias Caja Arequipa */
 export const AGENCIAS = [

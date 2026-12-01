@@ -1,17 +1,15 @@
 /* =========================================================
    CONFIGURACIÓN DE SUPABASE
-   Reemplaza estos 2 valores con los de tu proyecto:
-   Supabase → Project Settings → API
-   - Project URL        -> SUPABASE_URL
-   - anon / public key  -> SUPABASE_ANON_KEY
-   (La "anon key" es pública por diseño; la seguridad la dan
-    las reglas RLS de la base de datos. NUNCA pongas aquí la
-    "service_role key".)
+   - SUPABASE_URL: Project Settings → General / Data API
+   - SUPABASE_KEY: Project Settings → API Keys → Publishable key
+   La publishable key es pública por diseño (va en la página);
+   la seguridad la dan las reglas RLS de la base de datos.
+   NUNCA pongas aquí una "secret key" ni la "service_role".
    ========================================================= */
-export const SUPABASE_URL = 'https://TU-PROYECTO.supabase.co';
-export const SUPABASE_ANON_KEY = 'TU-ANON-KEY';
+export const SUPABASE_URL = 'https://ruhxdlmkpjjnecsgewzr.supabase.co';
+export const SUPABASE_KEY = 'sb_publishable_QHNIxmcCZ8Kj0cQ0ucAcKQ_fiR5su_e';
 
-/* Los usuarios ingresan con un nombre corto (ej. "rsonco").
-   Internamente Supabase necesita un correo, así que se arma
-   como usuario@DOMINIO_USUARIOS. No se envían correos. */
+/* Los usuarios ingresan con su DNI. Internamente Supabase
+   necesita un correo, así que se arma como DNI@DOMINIO_USUARIOS.
+   No se envían correos. */
 export const DOMINIO_USUARIOS = 'sejpartners.pe';

@@ -1,64 +1,41 @@
 # SEJ Partners — Portal interno + Dashboard de créditos
 
-> **Estado actual (sin base de datos todavía)**
+> **Estado actual: conectado a Supabase, con roles**
 > - Página principal: solo el slider. Menú: Inicio · Registros · Dashboard.
-> - **Registros** (`pages/registros.html`): formulario de prospecciones (SDV, DNI_Asesor, documento del cliente DNI/RUC/CE, monto S/, agencia, analista, comentario; fecha y hora automática). Listas en `assets/js/data/prospecciones.js` (supervisores, agencias, zonas).
-> - Dashboard (acceso temporal **admin / admin**):
->   - **Resumen**: monto desembolsado, meta del mes, % de avance, créditos prospectados, desembolsos por mes y top 3 asesores (datos reales).
->   - **Prospecciones**: tabla con status por horas, status de crédito editable, fecha_desembolso automática, búsqueda, filtros, nuevo/editar/eliminar y CSV.
-> - Datos en `assets/js/services/prospecciones.js` (hoy en el navegador; ahí se conectará la base de datos).
-> - Roles y accesos acordados: `docs/ROLES-Y-ACCESOS.md`. La versión anterior con Supabase quedó en `assets/js/dashboard/app.supabase.js`.
+> - Todos ingresan con **DNI + contraseña** (los crea el admin). Roles: supervisor, jefe zonal, gerente, admin — ver `docs/ROLES-Y-ACCESOS.md`.
+> - **Registros** (`pages/registros.html`): formulario de prospecciones. Supervisor registra a su nombre; admin elige el supervisor; jefe y gerente solo visualizan.
+> - **Dashboard**: Resumen (todos), Prospecciones (todos; editar solo supervisor y admin), Metas (jefe, gerente, admin), Usuarios (admin).
+> - Base de datos y permisos: `supabase/schema.sql` (RLS). Puesta en marcha: `GUIA-SUPABASE.md`.
 
-
-Portal interno (landing) para supervisores y jefatura, con login y dashboard conectado a **Supabase**.
 
 ## Primeros pasos
 
-1. Sigue **GUIA-SUPABASE.md** (crear proyecto, tablas, usuario admin, función de usuarios).
-2. Coloca tu URL y anon key en `assets/js/config.js`.
-3. En VS Code: clic derecho en `index.html` → **Open with Live Server** (los módulos JS necesitan un servidor).
+1. Configura Supabase siguiendo [`GUIA-SUPABASE.md`](GUIA-SUPABASE.md) (tablas, ajustes de login, primer admin y función `admin-usuarios`).
+2. Abre el sitio con un servidor local (por ejemplo **Live Server** en VS Code): los módulos de JavaScript no cargan con doble clic.
 
 ## Estructura
 
 ```
-crm-web/
-├── index.html                    # Portal (landing)
-├── pages/
-│   ├── login.html                # Inicio de sesión
-│   └── dashboard.html            # Dashboard (menú según rol)
-├── supabase/
-│   ├── schema.sql                # Tablas, seguridad por rol (RLS), carga del Excel, datos iniciales
-│   └── functions/admin-usuarios/ # Edge Function: crear/editar/eliminar usuarios
-├── GUIA-SUPABASE.md
-└── assets/
-    ├── img/                      # Logos
-    ├── css/                      # base/, layout/, components/, pages/ (main.css los importa)
-    └── js/
-        ├── config.js             # URL y llave de Supabase
-        ├── main.js               # Módulos del portal
-        ├── services/             # supabase.js, auth.js, api.js (todas las consultas)
-        ├── core/                 # excel.js (lee hoja SEJ / descarga reporte), calculos.js (Resumen 1 y 2)
-        ├── dashboard/            # app.js (rutas y menú), ui.js, views/ (una pantalla por archivo)
-        ├── pages/login.js
-        ├── modules/              # header, slider, tabs, simulador... (portal)
-        ├── data/products.js      # Productos Caja Arequipa
-        └── utils/helpers.js
+index.html                 Inicio (slider)
+pages/registros.html       Formulario de prospecciones
+pages/login.html           Ingreso con DNI
+pages/dashboard.html       Dashboard por rol
+assets/js/
+  config.js                URL y clave pública de Supabase
+  services/                supabase.js, auth.js (login y permisos), prospecciones.js, usuarios.js (perfiles y metas)
+  dashboard/               app.js (menú por rol) y views/ (resumen, prospecciones, metas, usuarios)
+  pages/                   login.js, registros.js
+  data/prospecciones.js    Agencias y zonas
+  utils/documento.js       Reglas DNI / RUC / carnet de extranjería
+supabase/
+  schema.sql               Tablas, reglas automáticas y permisos (RLS)
+  crear-admin.sql          Primer administrador
+  functions/admin-usuarios Crear usuarios y restablecer contraseñas
+docs/ROLES-Y-ACCESOS.md    Qué puede ver y hacer cada rol
 ```
 
-## Pantallas del dashboard
+## Agregar una pantalla al dashboard
 
-| Pantalla | Roles | Qué hace |
-|---|---|---|
-| Resumen | Todos | Admin/Jefe: avance por región (Resumen 2), por supervisor y por región/agencia (Resumen 1). Supervisor: su avance vs meta. Descarga Excel. |
-| Detalle de créditos | Todos | Tabla con búsqueda y filtros; exporta a Excel. |
-| Cargar Excel | Admin | Lee la hoja SEJ y reemplaza la data del mes. |
-| Metas del mes | Admin | Cuota por región y meta por supervisor. |
-| Agencias y regiones | Admin | Agencia → región del cuadro y orden de regiones. |
-| Feriados | Admin | Días que no cuentan como útiles. |
-| Usuarios | Admin | Crear usuarios, rol, código asesor, contraseña. |
-
-## Agregar una pantalla nueva (ej. gráficos)
-
-1. Crea `assets/js/dashboard/views/graficos.js` con `export async function render(ctx) { ... }`.
+1. Crea `assets/js/dashboard/views/mi-vista.js` con `export async function render(el, { perfil, toast, vigente }) { ... }`.
 2. Impórtala en `assets/js/dashboard/app.js` y agrégala a `RUTAS` con los roles que pueden verla.
-3. Usa `await ctx.datos.mes()` para obtener `{ creditos, config }` del mes elegido.
+3. Si lee o escribe datos nuevos, agrega la tabla y sus permisos (RLS) en `supabase/schema.sql`.

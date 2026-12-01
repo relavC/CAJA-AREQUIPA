@@ -42,16 +42,19 @@
         <span class="tools__tag"><i class="ri-file-edit-line"></i> Registros</span>
         <h1>Registro de prospecciones</h1>
         <p>Formulario para supervisores de venta. La fecha y hora se guardan automáticamente al registrar.</p>
+        <p class="tools__sesion" data-sesion hidden></p>
       </header>
 
-      <form class="tool-form" data-tool-form novalidate>
+      <div class="alert alert--info" data-solo-lectura hidden></div>
+
+      <form class="tool-form" data-tool-form novalidate hidden>
         <fieldset>
           <legend><i class="ri-user-star-line"></i> Supervisor y asesor</legend>
           <div class="tool-form__grid">
             <label class="control">
               <span>Supervisor de venta (SDV) *</span>
-              <select name="supervisor" required data-select-supervisores>
-                <option value="">Selecciona tu nombre</option>
+              <select name="supervisor_id" required data-select-supervisores disabled>
+                <option value="">Cargando...</option>
               </select>
             </label>
             <label class="control">

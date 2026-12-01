@@ -33,13 +33,13 @@
       <form class="login__form" data-login-form novalidate>
         <img src="../assets/img/logo-sej.png" alt="SEJ Partners S.A.C." class="login__logo-mobile" />
         <h2>Iniciar sesión</h2>
-        <p class="login__subtitle">Ingresa con el usuario asignado por el administrador.</p>
+        <p class="login__subtitle">Ingresa con tu DNI y la contraseña que te asignó el administrador.</p>
 
         <div class="field">
-          <label for="loginUser">Usuario</label>
+          <label for="loginUser">DNI</label>
           <div class="input-icon">
             <i class="ri-user-line"></i>
-            <input type="text" id="loginUser" name="user" autocomplete="username" placeholder="admin" required />
+            <input type="text" id="loginUser" name="user" autocomplete="username" inputmode="numeric" maxlength="8" placeholder="Tu DNI (8 números)" required />
           </div>
         </div>
 

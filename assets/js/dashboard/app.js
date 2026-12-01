@@ -1,19 +1,24 @@
 /* =========================================================
-   DASHBOARD (sin base de datos todavía)
-   Acceso temporal: admin / admin.
-   Vistas: Resumen (datos reales de las prospecciones) y
-   Prospecciones (tabla con CRUD).
-   La versión conectada a Supabase quedó en app.supabase.js
-   para retomarla cuando se implemente la base de datos y roles.
+   DASHBOARD — arranque, menú por rol y navegación
+   Roles: supervisor · jefe · gerente · admin
+   (ver docs/ROLES-Y-ACCESOS.md). La base de datos vuelve a
+   validar cada permiso, el menú solo ordena lo que se muestra.
    ========================================================= */
 import { $, $$ } from '../utils/helpers.js';
-import { requerirSesion, cerrarSesion } from '../services/auth-local.js';
+import { requerirSesion, cerrarSesion, ROLES } from '../services/auth.js';
+import { esc, toast, cargando, vacio } from './ui.js';
 import * as vResumen from './views/resumen-prospecciones.js';
 import * as vProspecciones from './views/prospecciones.js';
+import * as vMetas from './views/metas.js';
+import * as vUsuarios from './views/usuarios.js';
+
+const TODOS = ['admin', 'gerente', 'jefe', 'supervisor'];
 
 const RUTAS = {
-  resumen:       { titulo: 'Resumen',       icono: 'ri-dashboard-3-line', render: vResumen.render },
-  prospecciones: { titulo: 'Prospecciones', icono: 'ri-file-list-3-line', render: vProspecciones.render },
+  resumen:       { titulo: 'Resumen',       icono: 'ri-dashboard-3-line', roles: TODOS, vista: vResumen },
+  prospecciones: { titulo: 'Prospecciones', icono: 'ri-file-list-3-line', roles: TODOS, vista: vProspecciones },
+  metas:         { titulo: 'Metas',         icono: 'ri-flag-2-line',      roles: ['admin', 'gerente', 'jefe'], vista: vMetas },
+  usuarios:      { titulo: 'Usuarios',      icono: 'ri-team-line',        roles: ['admin'], vista: vUsuarios },
 };
 
 // Enlaces antiguos (#registros) siguen funcionando
@@ -31,26 +36,54 @@ const el = {
   overlay: $('[data-sidebar-overlay]'),
 };
 
+let perfil = null;
+
+const rutasPermitidas = () => Object.entries(RUTAS).filter(([, r]) => r.roles.includes(perfil.rol));
+
 function construirMenu() {
   el.menu.innerHTML = '<div class="sidebar__group">General</div>' +
-    Object.entries(RUTAS).map(([id, r]) =>
+    rutasPermitidas().map(([id, r]) =>
       `<a href="#${id}" class="sidebar__link" data-ruta="${id}"><i class="${r.icono}"></i>${r.titulo}</a>`).join('') + `
     <div class="sidebar__group">Portal</div>
     <a href="../index.html" class="sidebar__link"><i class="ri-home-4-line"></i>Inicio</a>
     <a href="registros.html" class="sidebar__link"><i class="ri-file-edit-line"></i>Registros</a>`;
 }
 
-function mostrarVista() {
+let turno = 0; // evita que una vista lenta pise a otra más reciente
+
+async function mostrarVista() {
+  const permitidas = Object.fromEntries(rutasPermitidas());
   let id = location.hash.replace('#', '') || 'resumen';
   id = ALIAS[id] || id;
-  if (!RUTAS[id]) id = 'resumen';
-  const ruta = RUTAS[id];
+  if (!permitidas[id]) id = 'resumen';
+  const ruta = permitidas[id];
+
   $$('[data-ruta]', el.menu).forEach((a) => a.classList.toggle('is-active', a.dataset.ruta === id));
   el.titulo.textContent = ruta.titulo;
-  el.subtitulo.textContent = new Date().toLocaleDateString('es-PE', { month: 'long', year: 'numeric' });
+  el.subtitulo.textContent = el.subtitulo.dataset.alcance = alcance();
   document.title = `${ruta.titulo} | SEJ Partners`;
   cerrarSidebar();
-  ruta.render(el.vista);
+
+  const miTurno = ++turno;
+  el.vista.innerHTML = `<section class="panel">${cargando()}</section>`;
+  try {
+    await ruta.vista.render(el.vista, { perfil, toast, vigente: () => miTurno === turno });
+  } catch (err) {
+    console.error(err);
+    if (miTurno !== turno) return;
+    el.vista.innerHTML = `<section class="panel">${vacio('ri-error-warning-line', 'No se pudo cargar la información', esc(err.message),
+      '<button class="btn btn--primary btn--sm" data-reintentar><i class="ri-refresh-line"></i> Reintentar</button>')}</section>`;
+    $('[data-reintentar]', el.vista)?.addEventListener('click', mostrarVista);
+  }
+}
+
+/** Texto bajo el título: qué datos está viendo este usuario */
+function alcance() {
+  switch (perfil.rol) {
+    case 'supervisor': return `Tus prospecciones · ${perfil.zona}`;
+    case 'jefe': return perfil.ve_todas_zonas ? 'Todas las zonas' : `Zona ${perfil.zona}`;
+    default: return 'Todas las zonas';
+  }
 }
 
 /* ---------- Sidebar móvil ---------- */
@@ -65,13 +98,15 @@ $('[data-sidebar-toggle]').addEventListener('click', () => {
 el.overlay.addEventListener('click', cerrarSidebar);
 
 /* ---------- Arranque ---------- */
-const perfil = requerirSesion('login.html');
-if (perfil) {
+async function iniciar() {
+  perfil = await requerirSesion('login.html');
+  if (!perfil) return;
+
   $('[data-user-name]').textContent = perfil.nombre;
-  $('[data-user-role]').textContent = 'Administrador';
-  $('[data-user-initials]').textContent = 'AD';
-  $('[data-logout]').addEventListener('click', () => {
-    cerrarSesion();
+  $('[data-user-role]').textContent = ROLES[perfil.rol] + (perfil.zona ? ` · ${perfil.zona}` : '');
+  $('[data-user-initials]').textContent = perfil.nombre.split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
+  $('[data-logout]').addEventListener('click', async () => {
+    await cerrarSesion();
     window.location.replace('login.html');
   });
 
@@ -81,3 +116,9 @@ if (perfil) {
   el.app.hidden = false;
   mostrarVista();
 }
+
+iniciar().catch((err) => {
+  console.error(err);
+  el.loading.innerHTML = `<p style="color:#b42318;font-weight:600">No se pudo iniciar: ${esc(err.message)}</p>
+    <a class="btn btn--primary btn--sm" href="login.html">Ir al login</a>`;
+});
