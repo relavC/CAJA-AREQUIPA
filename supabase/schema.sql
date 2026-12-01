@@ -239,6 +239,10 @@ alter table public.metas         enable row level security;
 -- Nadie sin sesión ve nada
 revoke all on public.zonas, public.perfiles, public.prospecciones, public.metas from anon;
 grant select, insert, update, delete on public.zonas, public.perfiles, public.prospecciones, public.metas to authenticated;
+-- El servidor (Edge Function admin-usuarios) usa el rol service_role.
+-- Los proyectos nuevos de Supabase no dan estos permisos por defecto.
+grant usage on schema public to service_role;
+grant all on public.zonas, public.perfiles, public.prospecciones, public.metas to service_role;
 
 -- ZONAS: todos los usuarios las ven; solo el admin las cambia
 drop policy if exists zonas_ver on public.zonas;
