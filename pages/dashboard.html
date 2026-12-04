@@ -23,9 +23,14 @@
   <div class="app" data-app hidden>
     <!-- ============ SIDEBAR ============ -->
     <aside class="sidebar" data-sidebar>
-      <a href="../index.html" class="sidebar__logo" aria-label="Ir al portal">
-        <img src="../assets/img/logo-sej-white.png" alt="SEJ Partners S.A.C." />
-      </a>
+      <div class="sidebar__top">
+        <a href="#resumen" class="sidebar__logo" aria-label="Ir al resumen" data-logo>
+          <img src="../assets/img/logo-sej-white.png" alt="SEJ Partners S.A.C." />
+        </a>
+        <button class="icon-btn sidebar__colapsar" data-sidebar-colapsar aria-label="Ocultar menú" title="Ocultar menú">
+          <i class="ri-menu-fold-line"></i>
+        </button>
+      </div>
       <nav class="sidebar__nav" data-menu aria-label="Menú del dashboard"></nav>
       <div class="sidebar__user">
         <div class="avatar" data-user-initials>--</div>

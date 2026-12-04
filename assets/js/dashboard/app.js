@@ -5,7 +5,7 @@
    validar cada permiso, el menú solo ordena lo que se muestra.
    ========================================================= */
 import { $, $$ } from '../utils/helpers.js';
-import { requerirSesion, cerrarSesion, ROLES } from '../services/auth.js';
+import { requerirSesion, cerrarSesion, ROLES, puede } from '../services/auth.js';
 import { esc, toast, cargando, vacio } from './ui.js';
 import * as vResumen from './views/resumen-prospecciones.js';
 import * as vProspecciones from './views/prospecciones.js';
@@ -40,14 +40,34 @@ let perfil = null;
 
 const rutasPermitidas = () => Object.entries(RUTAS).filter(([, r]) => r.roles.includes(perfil.rol));
 
+const enlace = (href, icono, texto, extra = '') =>
+  `<a href="${href}" class="sidebar__link" title="${texto}" ${extra}><i class="${icono}"></i><span>${texto}</span></a>`;
+
 function construirMenu() {
-  el.menu.innerHTML = '<div class="sidebar__group">General</div>' +
-    rutasPermitidas().map(([id, r]) =>
-      `<a href="#${id}" class="sidebar__link" data-ruta="${id}"><i class="${r.icono}"></i>${r.titulo}</a>`).join('') + `
-    <div class="sidebar__group">Portal</div>
-    <a href="../index.html" class="sidebar__link"><i class="ri-home-4-line"></i>Inicio</a>
-    <a href="registros.html" class="sidebar__link"><i class="ri-file-edit-line"></i>Registros</a>`;
+  const vistas = rutasPermitidas().map(([id, r]) => enlace(`#${id}`, r.icono, r.titulo, `data-ruta="${id}"`));
+  // El formulario Registros solo para quienes pueden registrar (supervisor y admin)
+  if (puede.registrar(perfil)) vistas.splice(2, 0, enlace('registros.html', 'ri-file-edit-line', 'Registros'));
+  el.menu.innerHTML = '<div class="sidebar__group">General</div>' + vistas.join('') +
+    // La página de inicio (portal) solo la ve el admin
+    (perfil.rol === 'admin' ? `<div class="sidebar__group">Portal</div>${enlace('../index.html', 'ri-home-4-line', 'Inicio')}` : '');
+  $('[data-logo]').href = perfil.rol === 'admin' ? '../index.html' : '#resumen';
 }
+
+/* ---------- Barra lateral compacta (solo íconos) ---------- */
+const CLAVE_COMPACTA = 'sej_sidebar_compacta';
+function aplicarCompacta(compacta) {
+  el.app.classList.toggle('app--compacta', compacta);
+  const btn = $('[data-sidebar-colapsar]');
+  btn.innerHTML = `<i class="${compacta ? 'ri-menu-unfold-line' : 'ri-menu-fold-line'}"></i>`;
+  btn.title = compacta ? 'Mostrar menú' : 'Ocultar menú';
+  btn.setAttribute('aria-label', btn.title);
+}
+$('[data-sidebar-colapsar]').addEventListener('click', () => {
+  const compacta = !el.app.classList.contains('app--compacta');
+  aplicarCompacta(compacta);
+  try { localStorage.setItem(CLAVE_COMPACTA, compacta ? '1' : '0'); } catch { /* sin almacenamiento */ }
+});
+try { aplicarCompacta(localStorage.getItem(CLAVE_COMPACTA) === '1'); } catch { /* sin almacenamiento */ }
 
 let turno = 0; // evita que una vista lenta pise a otra más reciente
 

@@ -193,7 +193,7 @@ export async function render(el, { perfil, toast, vigente }) {
       <div class="table-wrap">
         <table class="table table--registros">
           <thead><tr>
-            <th>Status</th><th>Status crédito</th><th>Fecha desembolso</th><th>Fecha y hora</th>
+            <th>Status</th><th>Fecha y hora</th><th>Status crédito</th><th>Fecha desembolso</th>
             ${conSupervisor ? '<th>Zona</th><th>Supervisor</th>' : ''}
             <th>DNI_Asesor</th><th>Documento cliente</th><th class="num">Monto</th><th>Agencia</th>
             <th>Analista</th><th>Comentario</th>${editable ? '<th class="actions-col">Acciones</th>' : ''}
@@ -202,9 +202,9 @@ export async function render(el, { perfil, toast, vigente }) {
             ${pagina.map((r) => `
               <tr>
                 <td class="nowrap" data-status="${esc(r.registrado_en)}">${status(r.registrado_en)}</td>
+                <td class="nowrap">${esc(store.fecha(r.registrado_en))}${r.editado_en ? `<small class="muted-line" title="Editado el ${esc(store.fecha(r.editado_en))}"><i class="ri-edit-line"></i> editado</small>` : ''}</td>
                 <td class="nowrap">${celdaEstado(r, editable)}</td>
                 <td class="nowrap" data-fecha-desembolso>${fechaDesembolso(r)}</td>
-                <td class="nowrap">${esc(store.fecha(r.registrado_en))}${r.editado_en ? `<small class="muted-line" title="Editado el ${esc(store.fecha(r.editado_en))}"><i class="ri-edit-line"></i> editado</small>` : ''}</td>
                 ${conSupervisor ? `<td class="nowrap">${esc(r.zona)}</td><td>${esc(r.supervisor)}</td>` : ''}
                 <td class="nowrap">${esc(r.dni_asesor)}</td>
                 <td class="nowrap">${docCliente(r)}</td>
