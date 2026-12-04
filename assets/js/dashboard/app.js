@@ -5,7 +5,7 @@
    validar cada permiso, el menú solo ordena lo que se muestra.
    ========================================================= */
 import { $, $$ } from '../utils/helpers.js';
-import { requerirSesion, cerrarSesion, ROLES, puede } from '../services/auth.js';
+import { requerirSesion, cerrarSesion, ROLES } from '../services/auth.js';
 import { esc, toast, cargando, vacio } from './ui.js';
 import * as vResumen from './views/resumen-prospecciones.js';
 import * as vProspecciones from './views/prospecciones.js';
@@ -45,8 +45,6 @@ const enlace = (href, icono, texto, extra = '') =>
 
 function construirMenu() {
   const vistas = rutasPermitidas().map(([id, r]) => enlace(`#${id}`, r.icono, r.titulo, `data-ruta="${id}"`));
-  // El formulario Registros solo para quienes pueden registrar (supervisor y admin)
-  if (puede.registrar(perfil)) vistas.splice(2, 0, enlace('registros.html', 'ri-file-edit-line', 'Registros'));
   el.menu.innerHTML = '<div class="sidebar__group">General</div>' + vistas.join('') +
     // La página de inicio (portal) solo la ve el admin
     (perfil.rol === 'admin' ? `<div class="sidebar__group">Portal</div>${enlace('../index.html', 'ri-home-4-line', 'Inicio')}` : '');

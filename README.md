@@ -1,9 +1,9 @@
 # SEJ Partners — Portal interno + Dashboard de créditos
 
 > **Estado actual: conectado a Supabase, con roles**
-> - Página principal: solo el slider. Menú: Inicio · Registros · Dashboard.
+> - Página principal: solo el slider. Menú: Inicio · Dashboard.
 > - Todos ingresan con **DNI + contraseña** (los crea el admin). Roles: supervisor, jefe zonal, gerente, admin — ver `docs/ROLES-Y-ACCESOS.md`.
-> - **Registros** (`pages/registros.html`): formulario de prospecciones. Supervisor registra a su nombre; admin elige el supervisor; jefe y gerente solo visualizan.
+> - Las prospecciones se registran en **Dashboard → Prospecciones → Nuevo registro** (supervisor a su nombre; admin elige el supervisor; jefe y gerente solo visualizan).
 > - **Dashboard**: Resumen (todos), Prospecciones (todos; editar solo supervisor y admin), Metas (jefe, gerente, admin), Usuarios (admin).
 > - Base de datos y permisos: `supabase/schema.sql` (RLS). Puesta en marcha: `GUIA-SUPABASE.md`.
 
@@ -17,14 +17,13 @@
 
 ```
 index.html                 Inicio (slider)
-pages/registros.html       Formulario de prospecciones
 pages/login.html           Ingreso con DNI
 pages/dashboard.html       Dashboard por rol
 assets/js/
   config.js                URL y clave pública de Supabase
   services/                supabase.js, auth.js (login y permisos), prospecciones.js, usuarios.js (perfiles y metas)
   dashboard/               app.js (menú por rol) y views/ (resumen, prospecciones, metas, usuarios)
-  pages/                   login.js, registros.js
+  pages/                   login.js
   data/prospecciones.js    Agencias y zonas
   utils/documento.js       Reglas DNI / RUC / carnet de extranjería
 supabase/

@@ -8,7 +8,7 @@ Todos inician sesión con **DNI + contraseña**. Solo el **Admin** crea usuarios
 
 | Acción | Supervisor | Jefe zonal | Gerente | Admin |
 |---|---|---|---|---|
-| Registrar prospección (página **Registros**) | ✅ a su nombre | ❌ | ❌ | ✅ |
+| Registrar prospección (**Prospecciones → Nuevo registro**) | ✅ a su nombre | ❌ | ❌ | ✅ |
 | Ver prospecciones | Solo las suyas | Su zona (o todas si el Admin lo permite) | Todas | Todas |
 | Editar / eliminar prospecciones | ✅ las suyas | ❌ | ❌ | ✅ |
 | Cambiar status de crédito | ✅ las suyas | ❌ | ❌ | ✅ |
