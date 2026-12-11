@@ -12,11 +12,45 @@ const ok = ({ data, error }) => {
   return data;
 };
 
+/* ---------- USR (usuarios del otro sistema de registro) ---------- */
+/** Formato: letras, números, _ . - (3 a 30), sin espacios. Se guarda en MAYÚSCULAS. */
+export const FORMATO_USR = /^[A-Z0-9_.-]{3,30}$/;
+export const normalizarUsr = (v) => String(v ?? '').replace(/\s+/g, '').toUpperCase();
+
+/** USR visibles para el usuario conectado: [{ usr, perfil_id }] */
+export async function listarUsrs() {
+  return ok(await supabase.from('usuarios_sistema').select('usr, perfil_id').order('usr'));
+}
+
+/**
+ * Deja a la persona exactamente con esta lista de USR (solo admin).
+ * - Agrega los nuevos y quita los que ya no están.
+ * - Si un USR pertenece a otra persona, solo se pasa si "reasignar" lo incluye;
+ *   si no, se avisa quién es el dueño actual.
+ */
+export async function guardarUsrs(perfilId, lista, { actuales = [], dueños = {}, reasignar = [] } = {}) {
+  const nuevos = lista.filter((u) => !actuales.includes(u));
+  const quitados = actuales.filter((u) => !lista.includes(u));
+  for (const usr of nuevos) {
+    if (dueños[usr] && dueños[usr] !== perfilId) {
+      if (!reasignar.includes(usr)) throw new Error(`El USR ${usr} ya pertenece a otra persona.`);
+      ok(await supabase.from('usuarios_sistema').update({ perfil_id: perfilId }).eq('usr', usr));
+    } else {
+      ok(await supabase.from('usuarios_sistema').insert({ usr, perfil_id: perfilId }));
+    }
+  }
+  if (quitados.length) ok(await supabase.from('usuarios_sistema').delete().eq('perfil_id', perfilId).in('usr', quitados));
+}
+
 /* ---------- Perfiles ---------- */
+/** Perfiles visibles, cada uno con su lista de USR (usrs: []) */
 export async function listarPerfiles() {
-  return ok(await supabase.from('perfiles')
-    .select('id, dni, nombre, rol, zona, ve_todas_zonas, activo, creado_en')
-    .order('rol').order('nombre'));
+  const [perfiles, usrs] = await Promise.all([
+    supabase.from('perfiles').select('id, dni, nombre, rol, zona, ve_todas_zonas, activo, creado_en')
+      .order('rol').order('nombre').then(ok),
+    listarUsrs(),
+  ]);
+  return perfiles.map((p) => ({ ...p, usrs: usrs.filter((u) => u.perfil_id === p.id).map((u) => u.usr) }));
 }
 
 /** Supervisores activos (para el desplegable del admin al registrar) */
@@ -49,7 +83,7 @@ async function funcionUsuarios(body) {
   return data;
 }
 
-export const crearUsuario = ({ dni, password, nombre, rol, zona, ve_todas_zonas }) =>
+export const crearUsuario = ({ dni, password, nombre, rol, zona, ve_todas_zonas, usrs = [], reasignar = [] }) =>
   funcionUsuarios({
     accion: 'crear',
     dni: String(dni).trim(),
@@ -58,6 +92,8 @@ export const crearUsuario = ({ dni, password, nombre, rol, zona, ve_todas_zonas 
     rol,
     zona: ['jefe', 'supervisor'].includes(rol) ? zona : null,
     ve_todas_zonas: rol === 'jefe' ? !!ve_todas_zonas : false,
+    usrs: rol === 'supervisor' ? usrs.map(normalizarUsr) : [],
+    reasignar: rol === 'supervisor' ? reasignar.map(normalizarUsr) : [],
   });
 
 export const cambiarPassword = (id, password) => funcionUsuarios({ accion: 'password', id, password });

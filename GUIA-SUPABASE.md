@@ -40,6 +40,14 @@ Necesaria para que el admin cree usuarios y restablezca contraseñas desde **Das
 
 La función usa la llave secreta que Supabase le da en el servidor: **nunca** hay que pegarla en la página.
 
+## 4b. Actualizaciones de la base de datos
+
+Cuando haya un cambio nuevo, se agrega un archivo en [`supabase/migraciones/`](supabase/migraciones/). Ejecútalo en **SQL Editor → New query → Run** (solo agrega, no borra datos).
+
+| Archivo | Qué agrega |
+|---|---|
+| `01-usuarios-sistema.sql` | Tabla de **USR** (usuarios del otro sistema) por supervisor. Después, vuelve a publicar `admin-usuarios` (paso 4). |
+
 ## 5. Claves
 
 | Clave | Dónde va | ¿Es secreta? |

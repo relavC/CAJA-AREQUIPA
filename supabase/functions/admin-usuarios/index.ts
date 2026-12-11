@@ -86,6 +86,26 @@ Deno.serve(async (req) => {
       if (conZona && !zona) return responder({ error: 'Selecciona la zona.' }, 400);
       if (password.length < MIN_PASS) return responder({ error: `La contraseña debe tener al menos ${MIN_PASS} caracteres.` }, 400);
 
+      // USR del otro sistema: obligatorio (al menos 1) para supervisores
+      const usrs: string[] = rol === 'supervisor'
+        ? [...new Set((Array.isArray(body.usrs) ? body.usrs : []).map((u: unknown) => String(u ?? '').replace(/\s+/g, '').toUpperCase()))]
+        : [];
+      if (rol === 'supervisor' && !usrs.length) return responder({ error: 'El supervisor debe tener al menos un USR.' }, 400);
+      const malo = usrs.find((u) => !/^[A-Z0-9_.-]{3,30}$/.test(u));
+      if (malo) return responder({ error: `USR no válido: ${malo}. Usa letras, números, _ . - (3 a 30 caracteres).` }, 400);
+      // USR que hoy son de otra persona: solo se pasan si el admin lo confirmó ("reasignar")
+      const reasignar: string[] = (Array.isArray(body.reasignar) ? body.reasignar : [])
+        .map((u: unknown) => String(u ?? '').replace(/\s+/g, '').toUpperCase())
+        .filter((u: string) => usrs.includes(u));
+      if (usrs.length) {
+        const { data: ocupados } = await admin.from('usuarios_sistema').select('usr, perfiles(nombre)').in('usr', usrs);
+        const tomados = (ocupados ?? []).filter((t: { usr: string }) => !reasignar.includes(t.usr));
+        if (tomados.length) {
+          const t = tomados[0] as { usr: string; perfiles?: { nombre?: string } };
+          return responder({ error: `El USR ${t.usr} ya pertenece a ${t.perfiles?.nombre ?? 'otra persona'}.` }, 400);
+        }
+      }
+
       const { data, error } = await admin.auth.admin.createUser({
         email: `${dni}@${DOMINIO}`, password, email_confirm: true,
       });
@@ -102,6 +122,16 @@ Deno.serve(async (req) => {
         await admin.auth.admin.deleteUser(data.user.id); // no deja usuarios a medias
         const msg = /perfiles_dni_key|duplicate/i.test(e2.message) ? 'Ya existe un usuario con ese DNI.' : e2.message;
         return responder({ error: msg }, 400);
+      }
+      if (usrs.length) {
+        // upsert: crea los nuevos y pasa al nuevo usuario los confirmados en "reasignar"
+        const { error: e3 } = await admin.from('usuarios_sistema')
+          .upsert(usrs.map((usr) => ({ usr, perfil_id: data.user.id })), { onConflict: 'usr' });
+        if (e3) {
+          await admin.auth.admin.deleteUser(data.user.id); // borra también el perfil (no deja nada a medias)
+          const msg = /usuarios_sistema_pkey|duplicate/i.test(e3.message) ? 'Uno de los USR ya pertenece a otra persona.' : e3.message;
+          return responder({ error: msg }, 400);
+        }
       }
       return responder({ ok: true, id: data.user.id });
     }

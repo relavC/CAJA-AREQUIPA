@@ -1,6 +1,9 @@
 /* =========================================================
    VISTA: Usuarios (solo admin)
    - Crear usuarios (DNI + contraseña inicial, rol, zona).
+   - USR: usuarios del otro sistema de registro. Solo supervisores,
+     al menos 1; un supervisor puede tener varios y cada USR tiene
+     un solo dueño (los registros con ese USR son de quien lo tiene).
    - Editar nombre, rol, zona, "ve todas las zonas" y activo.
    - Restablecer contraseña. Las contraseñas nunca se muestran:
      Supabase las guarda cifradas.
@@ -10,7 +13,7 @@
 import { $, $$ } from '../../utils/helpers.js';
 import { esc, vacio } from '../ui.js';
 import { ROLES } from '../../services/auth.js';
-import { listarPerfiles, crearUsuario, actualizarPerfil, cambiarPassword } from '../../services/usuarios.js';
+import { listarPerfiles, crearUsuario, actualizarPerfil, cambiarPassword, guardarUsrs, normalizarUsr, FORMATO_USR } from '../../services/usuarios.js';
 import { fecha } from '../../services/prospecciones.js';
 import { ZONAS } from '../../data/prospecciones.js';
 
@@ -38,10 +41,10 @@ export async function render(el, { perfil, toast, vigente }) {
       </div>
       <div class="panel__body">
         <div class="toolbar">
-          <label class="control grow"><span>Buscar</span><input type="search" data-f="texto" placeholder="DNI o nombre..." /></label>
+          <label class="control grow"><span>Buscar</span><input type="search" data-f="texto" placeholder="DNI, nombre o USR..." /></label>
           <label class="control"><span>Rol</span><select data-f="rol"><option value="">Todos</option>${opcionesRol()}</select></label>
           <label class="control"><span>Estado</span>
-            <select data-f="estado"><option value="activos">Activos</option><option value="inactivos">Inactivos</option><option value="">Todos</option></select></label>
+            <select data-f="estado"><option value="activos">Activos</option><option value="inactivos">Inactivos</option><option value="sinusr">Supervisores sin USR</option><option value="">Todos</option></select></label>
         </div>
       </div>
       <div class="panel__body panel__body--flush" data-tabla></div>
@@ -63,6 +66,15 @@ export async function render(el, { perfil, toast, vigente }) {
             <label class="control" data-campo-zona><span>Zona *</span><select name="zona">${opcionesZona()}</select></label>
           </div>
           <label class="check" data-campo-todas><input type="checkbox" name="ve_todas_zonas" /> El jefe puede ver <b>todas las zonas</b></label>
+          <div class="control usr-campo" data-campo-usr>
+            <span>Usuarios del sistema (USR) *</span>
+            <div class="usr-entrada">
+              <input data-usr-input maxlength="30" autocomplete="off" placeholder="Escribe un USR y presiona Enter" />
+              <button type="button" class="btn btn--ghost btn--sm" data-usr-agregar><i class="ri-add-line"></i> Agregar</button>
+            </div>
+            <div class="usr-chips" data-usr-chips></div>
+            <small class="usr-ayuda">Un supervisor puede tener varios USR. Cada USR pertenece a una sola persona: sus registros serán de quien lo tenga.</small>
+          </div>
           <label class="check" data-campo-activo><input type="checkbox" name="activo" checked /> Usuario <b>activo</b> (puede ingresar)</label>
           <div class="form-grid form-grid--2" data-campos-pass>
             <label class="control"><span>Contraseña inicial *</span>
@@ -109,14 +121,19 @@ export async function render(el, { perfil, toast, vigente }) {
   const errorPass = $('[data-error-pass]', el);
   let editando = null;
   let passPara = null;
+  let usrsForm = [];      // USR en el formulario abierto
+  const dueñoDe = () => Object.fromEntries(usuarios.flatMap((u) => u.usrs.map((x) => [x, u])));
 
   /* ---------- Tabla ---------- */
   function pintar() {
     const t = f.texto.toLowerCase();
     const lista = usuarios.filter((u) =>
       (!f.rol || u.rol === f.rol) &&
-      (!f.estado || (f.estado === 'activos' ? u.activo : !u.activo)) &&
-      (!t || u.dni.includes(t) || u.nombre.toLowerCase().includes(t)));
+      (!f.estado
+        || (f.estado === 'activos' && u.activo)
+        || (f.estado === 'inactivos' && !u.activo)
+        || (f.estado === 'sinusr' && u.rol === 'supervisor' && !u.usrs.length)) &&
+      (!t || u.dni.includes(t) || u.nombre.toLowerCase().includes(t) || u.usrs.some((x) => x.toLowerCase().includes(t))));
     if (!lista.length) {
       tabla.innerHTML = vacio('ri-user-search-line', 'Sin usuarios', 'Ningún usuario coincide con los filtros.');
       return;
@@ -124,11 +141,14 @@ export async function render(el, { perfil, toast, vigente }) {
     tabla.innerHTML = `
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>DNI</th><th>Nombre</th><th>Rol</th><th>Zona</th><th>Estado</th><th>Creado</th><th class="actions-col">Acciones</th></tr></thead>
+          <thead><tr><th>DNI</th><th>Nombre</th><th>USR</th><th>Rol</th><th>Zona</th><th>Estado</th><th>Creado</th><th class="actions-col">Acciones</th></tr></thead>
           <tbody>${lista.map((u) => `
             <tr>
               <td class="nowrap"><b>${esc(u.dni)}</b></td>
               <td>${esc(u.nombre)}${u.id === perfil.id ? ' <span class="tag tag--info">Tú</span>' : ''}</td>
+              <td>${u.rol !== 'supervisor' ? '<span class="muted">—</span>'
+                : u.usrs.length ? `<div class="usr-lista">${u.usrs.map((x) => `<span class="usr-chip">${esc(x)}</span>`).join('')}</div>`
+                : '<span class="tag tag--warn">Sin USR</span>'}</td>
               <td class="nowrap"><span class="rol-tag rol--${esc(u.rol)}">${esc(ROLES[u.rol])}</span></td>
               <td class="nowrap">${u.rol === 'jefe' && u.ve_todas_zonas ? `${esc(u.zona)} <span class="tag tag--info">ve todas</span>` : esc(u.zona || '—')}</td>
               <td>${u.activo ? '<span class="tag tag--ok">Activo</span>' : '<span class="tag tag--muted">Inactivo</span>'}</td>
@@ -159,7 +179,49 @@ export async function render(el, { perfil, toast, vigente }) {
     $('[data-campo-zona]', form).hidden = !conZona;
     form.zona.required = conZona;
     $('[data-campo-todas]', form).hidden = rol !== 'jefe';
+    $('[data-campo-usr]', form).hidden = rol !== 'supervisor';
   }
+
+  /* ---------- USR (etiquetas) ---------- */
+  const usrInput = $('[data-usr-input]', form);
+  const errorUsr = (m) => { errorBox.textContent = m; errorBox.hidden = !m; };
+
+  function pintarUsrs() {
+    const dueños = dueñoDe();
+    $('[data-usr-chips]', form).innerHTML = usrsForm.length
+      ? usrsForm.map((x) => {
+        const otro = dueños[x] && dueños[x].id !== editando?.id ? dueños[x] : null;
+        return `<span class="usr-chip${otro ? ' usr-chip--mover' : ''}" title="${otro ? `Se pasará desde ${esc(otro.nombre)}` : ''}">
+          ${esc(x)}${otro ? ' <i class="ri-arrow-left-right-line"></i>' : ''}
+          <button type="button" data-usr-quitar="${esc(x)}" aria-label="Quitar ${esc(x)}">×</button></span>`;
+      }).join('')
+      : '<span class="muted">Aún no tiene USR.</span>';
+  }
+
+  function agregarUsr() {
+    const usr = normalizarUsr(usrInput.value);
+    if (!usr) return;
+    if (!FORMATO_USR.test(usr)) return errorUsr(`USR no válido: ${usr}. Usa letras, números, _ . - (3 a 30 caracteres, sin espacios).`);
+    if (usrsForm.includes(usr)) return errorUsr(`El USR ${usr} ya está en la lista.`);
+    const otro = dueñoDe()[usr];
+    if (otro && otro.id !== editando?.id
+        && !confirm(`El USR ${usr} pertenece a ${otro.nombre}.\n¿Pasarlo a este usuario? Sus registros pasarán con él.`)) return;
+    usrsForm = [...usrsForm, usr];
+    usrInput.value = '';
+    errorUsr('');
+    pintarUsrs();
+    usrInput.focus();
+  }
+
+  usrInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); agregarUsr(); } });
+  usrInput.addEventListener('input', () => { usrInput.value = usrInput.value.replace(/\s+/g, '').toUpperCase(); });
+  $('[data-usr-agregar]', form).addEventListener('click', agregarUsr);
+  $('[data-usr-chips]', form).addEventListener('click', (e) => {
+    const b = e.target.closest('[data-usr-quitar]');
+    if (!b) return;
+    usrsForm = usrsForm.filter((x) => x !== b.dataset.usrQuitar);
+    pintarUsrs();
+  });
   form.rol.addEventListener('change', ajustarCampos);
   form.dni.addEventListener('input', () => { form.dni.value = form.dni.value.replace(/\D/g, '').slice(0, 8); });
 
@@ -179,6 +241,9 @@ export async function render(el, { perfil, toast, vigente }) {
       form.ve_todas_zonas.checked = !!u.ve_todas_zonas;
       form.activo.checked = !!u.activo;
     }
+    usrsForm = u ? [...u.usrs] : [];
+    usrInput.value = '';
+    pintarUsrs();
     // El admin no puede quitarse a sí mismo el rol ni desactivarse
     const yo = u?.id === perfil.id;
     form.rol.disabled = yo;
@@ -195,6 +260,10 @@ export async function render(el, { perfil, toast, vigente }) {
     if (!editando && !/^\d{8}$/.test(form.dni.value)) return error('El DNI debe tener 8 números.');
     if (!form.nombre.value) return error('Ingresa el nombre completo.');
     if (form.zona.required && !form.zona.value) return error('Selecciona la zona.');
+    if (normalizarUsr(usrInput.value)) return error('Tienes un USR escrito sin agregar: presiona Enter o "Agregar".');
+    if (form.rol.value === 'supervisor' && !usrsForm.length) return error('El supervisor debe tener al menos un USR.');
+    if (editando?.rol === 'supervisor' && form.rol.value !== 'supervisor' && editando.usrs.length
+        && !confirm(`Al cambiar el rol, ${editando.nombre} dejará de tener sus USR (${editando.usrs.join(', ')}). ¿Continuar?`)) return;
     if (!editando) {
       if (form.password.value.length < MIN_PASS) return error(`La contraseña debe tener al menos ${MIN_PASS} caracteres.`);
       if (form.password.value !== form.password2.value) return error('Las contraseñas no coinciden.');
@@ -210,11 +279,20 @@ export async function render(el, { perfil, toast, vigente }) {
     const btn = $('[data-guardar]', el);
     btn.disabled = true;
     try {
+      const dueños = Object.fromEntries(Object.entries(dueñoDe()).map(([k, v]) => [k, v.id]));
       if (editando) {
         await actualizarPerfil(editando.id, { ...datos, activo: form.activo.checked });
+        if (datos.rol === 'supervisor') {
+          await guardarUsrs(editando.id, usrsForm, {
+            actuales: editando.rol === 'supervisor' ? editando.usrs : [],
+            dueños, reasignar: usrsForm,
+          });
+        }
         toast('Usuario actualizado.');
       } else {
-        await crearUsuario({ ...datos, dni: form.dni.value, password: form.password.value });
+        // Los USR que hoy son de otra persona (ya confirmados) se pasan al nuevo usuario
+        await crearUsuario({ ...datos, dni: form.dni.value, password: form.password.value,
+          usrs: usrsForm, reasignar: usrsForm.filter((x) => dueños[x]) });
         toast(`Usuario creado. Ingresa con DNI ${form.dni.value}.`);
       }
       usuarios = await listarPerfiles();

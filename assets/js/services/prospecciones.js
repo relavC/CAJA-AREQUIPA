@@ -43,6 +43,9 @@ export function mensajeError(error) {
   if (/doc_cliente_valido/.test(m)) return 'El documento del cliente no es válido para el tipo elegido.';
   if (/dni_asesor/.test(m)) return 'El DNI_Asesor debe tener 8 números.';
   if (/supervisor válido/.test(m)) return 'Elige un supervisor válido.';
+  if (/usuarios_sistema_pkey/.test(m)) return 'Ese USR ya pertenece a otra persona.';
+  if (/usuarios_sistema_usr_check/.test(m)) return 'USR no válido: usa letras, números, _ . - (3 a 30 caracteres, sin espacios).';
+  if (/Solo los supervisores pueden tener USR/.test(m)) return 'Solo los supervisores pueden tener USR.';
   if (/JWT|session|token/i.test(m)) return 'Tu sesión expiró. Vuelve a ingresar.';
   if (/fetch|network|Failed to fetch/i.test(m)) return 'No hay conexión con el servidor. Revisa tu internet.';
   return m || 'Ocurrió un error inesperado.';

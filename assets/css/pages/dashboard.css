@@ -591,3 +591,23 @@
 @media (max-width: 900px) {
   .sidebar__colapsar { display: none; }
 }
+
+/* ---------- USR (usuarios del otro sistema) ---------- */
+.usr-campo { display: grid; gap: 0.45rem; }
+.usr-campo[hidden] { display: none; }
+.usr-entrada { display: flex; gap: 0.5rem; }
+.usr-entrada input { flex: 1; min-width: 0; text-transform: uppercase; }
+.usr-chips, .usr-lista { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.usr-chips { min-height: 34px; align-items: center; padding: 0.4rem; border: 1px dashed var(--color-border); border-radius: var(--radius-sm); }
+.usr-chip {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  padding: 0.2rem 0.55rem; border-radius: var(--radius-full);
+  background: var(--color-primary-soft); color: var(--color-primary-dark);
+  font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.02em; white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.usr-chip button { border: none; background: none; padding: 0 0.1rem; color: inherit; font-size: 1rem; line-height: 1; cursor: pointer; opacity: 0.7; }
+.usr-chip button:hover { opacity: 1; }
+.usr-chip--mover { background: #fef7d6; color: #8a6100; }
+.usr-ayuda { font-size: var(--fs-xs); color: var(--color-text-muted); }
+.usr-campo > span { font-weight: 600; color: var(--color-text-muted); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.04em; }
