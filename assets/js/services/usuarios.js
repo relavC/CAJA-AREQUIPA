@@ -98,6 +98,9 @@ export const crearUsuario = ({ dni, password, nombre, rol, zona, ve_todas_zonas,
 
 export const cambiarPassword = (id, password) => funcionUsuarios({ accion: 'password', id, password });
 
+/** Elimina definitivamente al usuario (solo si no tiene prospecciones) */
+export const eliminarUsuario = (id) => funcionUsuarios({ accion: 'eliminar', id });
+
 /* ---------- Metas (por mes) ---------- */
 export async function listarMetas(aaaamm) {
   const filas = ok(await supabase.from('metas').select('usuario_id, monto').eq('periodo', `${aaaamm}-01`));

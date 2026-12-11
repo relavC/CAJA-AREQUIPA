@@ -146,6 +146,23 @@ Deno.serve(async (req) => {
       return responder({ ok: true });
     }
 
+    // 3c. Eliminar usuario (definitivo)
+    if (body.accion === 'eliminar') {
+      const id = String(body.id ?? '');
+      if (!id) return responder({ error: 'Falta el usuario.' }, 400);
+      if (id === user.id) return responder({ error: 'No puedes eliminar tu propio usuario.' }, 400);
+      const { data: objetivo } = await admin.from('perfiles').select('nombre, rol').eq('id', id).maybeSingle();
+      if (!objetivo) return responder({ error: 'El usuario no existe.' }, 404);
+      // Las prospecciones guardan quién las registró: no se borra a quien tiene prospecciones
+      const { count } = await admin.from('prospecciones').select('id', { count: 'exact', head: true }).eq('supervisor_id', id);
+      if (count && count > 0) {
+        return responder({ error: `${objetivo.nombre} tiene ${count} prospección(es) registradas. Para conservar el historial, desactívalo en lugar de eliminarlo.` }, 400);
+      }
+      const { error } = await admin.auth.admin.deleteUser(id); // borra también su perfil, USR y metas
+      if (error) return responder({ error: error.message }, 400);
+      return responder({ ok: true });
+    }
+
     return responder({ error: 'Acción no válida.' }, 400);
   } catch (err) {
     return responder({ error: (err as Error).message ?? 'Error inesperado' }, 500);

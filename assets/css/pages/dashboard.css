@@ -611,3 +611,6 @@
 .usr-chip--mover { background: #fef7d6; color: #8a6100; }
 .usr-ayuda { font-size: var(--fs-xs); color: var(--color-text-muted); }
 .usr-campo > span { font-weight: 600; color: var(--color-text-muted); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.04em; }
+
+.modal__nota { font-size: var(--fs-xs); color: var(--color-text-muted); line-height: 1.5; }
+.modal__nota b { color: var(--color-text); }

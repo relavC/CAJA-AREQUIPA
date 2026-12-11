@@ -5,6 +5,7 @@
      al menos 1; un supervisor puede tener varios y cada USR tiene
      un solo dueño (los registros con ese USR son de quien lo tiene).
    - Editar nombre, rol, zona, "ve todas las zonas" y activo.
+   - Eliminar usuarios (definitivo; no a quien tiene prospecciones).
    - Restablecer contraseña. Las contraseñas nunca se muestran:
      Supabase las guarda cifradas.
    - Los usuarios se desactivan, no se borran (se conserva el
@@ -13,7 +14,7 @@
 import { $, $$ } from '../../utils/helpers.js';
 import { esc, vacio } from '../ui.js';
 import { ROLES } from '../../services/auth.js';
-import { listarPerfiles, crearUsuario, actualizarPerfil, cambiarPassword, guardarUsrs, normalizarUsr, FORMATO_USR } from '../../services/usuarios.js';
+import { listarPerfiles, crearUsuario, actualizarPerfil, cambiarPassword, eliminarUsuario, guardarUsrs, normalizarUsr, FORMATO_USR } from '../../services/usuarios.js';
 import { fecha } from '../../services/prospecciones.js';
 import { ZONAS } from '../../data/prospecciones.js';
 
@@ -110,6 +111,20 @@ export async function render(el, { perfil, toast, vigente }) {
           <button type="submit" class="btn btn--primary btn--sm" data-guardar-pass><i class="ri-save-3-line"></i> Guardar</button>
         </footer>
       </form>
+    </dialog>
+
+    <dialog class="modal modal--sm" data-modal-eliminar>
+      <div class="modal__box">
+        <header class="modal__head">
+          <h3><i class="ri-user-unfollow-line"></i> Eliminar usuario</h3>
+          <button type="button" class="icon-btn" data-cerrar aria-label="Cerrar"><i class="ri-close-line"></i></button>
+        </header>
+        <div class="modal__body" data-eliminar-texto></div>
+        <footer class="modal__foot">
+          <button type="button" class="btn btn--ghost btn--sm" data-cerrar>Cancelar</button>
+          <button type="button" class="btn btn--danger btn--sm" data-confirmar-eliminar><i class="ri-delete-bin-line"></i> Eliminar definitivamente</button>
+        </footer>
+      </div>
     </dialog>`;
 
   const tabla = $('[data-tabla]', el);
@@ -117,6 +132,8 @@ export async function render(el, { perfil, toast, vigente }) {
   const form = $('[data-form]', el);
   const errorBox = $('[data-error]', el);
   const dlgPass = $('[data-modal-pass]', el);
+  const dlgEliminar = $('[data-modal-eliminar]', el);
+  let eliminando = null;
   const formPass = $('[data-form-pass]', el);
   const errorPass = $('[data-error-pass]', el);
   let editando = null;
@@ -156,6 +173,7 @@ export async function render(el, { perfil, toast, vigente }) {
               <td class="actions-col"><div class="actions">
                 <button class="btn btn--ghost btn--xs" data-editar="${esc(u.id)}"><i class="ri-pencil-line"></i> Editar</button>
                 <button class="btn btn--ghost btn--xs" data-pass="${esc(u.id)}"><i class="ri-lock-password-line"></i> Contraseña</button>
+                ${u.id === perfil.id ? '' : `<button class="btn btn--danger btn--xs" data-eliminar="${esc(u.id)}"><i class="ri-delete-bin-line"></i> Eliminar</button>`}
               </div></td>
             </tr>`).join('')}
           </tbody>
@@ -170,6 +188,8 @@ export async function render(el, { perfil, toast, vigente }) {
     if (ed) return abrir(usuarios.find((u) => u.id === ed.dataset.editar));
     const ps = e.target.closest('[data-pass]');
     if (ps) return abrirPass(usuarios.find((u) => u.id === ps.dataset.pass));
+    const del = e.target.closest('[data-eliminar]');
+    if (del) return abrirEliminar(usuarios.find((u) => u.id === del.dataset.eliminar));
   });
 
   /* ---------- Crear / editar ---------- */
@@ -333,9 +353,43 @@ export async function render(el, { perfil, toast, vigente }) {
     }
   });
 
+  /* ---------- Eliminar ---------- */
+  function abrirEliminar(u) {
+    eliminando = u;
+    $('[data-eliminar-texto]', el).innerHTML = `
+      <p>¿Eliminar definitivamente a <b>${esc(u.nombre)}</b>? <b>No se puede deshacer.</b></p>
+      <ul class="modal__resumen">
+        <li><span>DNI</span><b>${esc(u.dni)}</b></li>
+        <li><span>Rol</span><b>${esc(ROLES[u.rol])}</b></li>
+        ${u.zona ? `<li><span>Zona</span><b>${esc(u.zona)}</b></li>` : ''}
+        ${u.usrs.length ? `<li><span>USR</span><b>${esc(u.usrs.join(', '))}</b></li>` : ''}
+      </ul>
+      <p class="modal__nota"><i class="ri-information-line"></i>
+        Se borran su acceso, sus metas${u.usrs.length ? ' y sus USR (quedarán libres para asignarlos a otra persona)' : ''}.
+        Si tiene prospecciones registradas no se podrá eliminar: en ese caso usa <b>Editar → desactivar</b>.</p>`;
+    dlgEliminar.showModal();
+  }
+
+  $('[data-confirmar-eliminar]', el).addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      await eliminarUsuario(eliminando.id);
+      dlgEliminar.close();
+      toast(`${eliminando.nombre} fue eliminado.`);
+      usuarios = await listarPerfiles();
+      pintar();
+    } catch (err) {
+      dlgEliminar.close();
+      toast(err.message, 'bad');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   /* ---------- Cerrar modales ---------- */
   $$('[data-cerrar]', el).forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
-  [dlg, dlgPass].forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
+  [dlg, dlgPass, dlgEliminar].forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
   $('[data-nuevo]', el).addEventListener('click', () => abrir());
 
   pintar();
