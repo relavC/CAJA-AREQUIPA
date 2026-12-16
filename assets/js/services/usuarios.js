@@ -42,15 +42,40 @@ export async function guardarUsrs(perfilId, lista, { actuales = [], dueños = {}
   if (quitados.length) ok(await supabase.from('usuarios_sistema').delete().eq('perfil_id', perfilId).in('usr', quitados));
 }
 
+/* ---------- Zonas de los jefes zonales (cada zona tiene un solo jefe) ---------- */
+export async function listarJefeZonas() {
+  return ok(await supabase.from('jefe_zonas').select('zona, jefe_id').order('zona'));
+}
+
+/** Deja al jefe exactamente con estas zonas (solo admin). Las que son de otro jefe se pasan si están en "reasignar". */
+export async function guardarZonasJefe(jefeId, zonas, { actuales = [], dueños = {}, reasignar = [] } = {}) {
+  const nuevas = zonas.filter((z) => !actuales.includes(z));
+  const quitadas = actuales.filter((z) => !zonas.includes(z));
+  for (const zona of nuevas) {
+    if (dueños[zona] && dueños[zona] !== jefeId) {
+      if (!reasignar.includes(zona)) throw new Error(`La zona ${zona} ya tiene otro jefe zonal.`);
+      ok(await supabase.from('jefe_zonas').update({ jefe_id: jefeId }).eq('zona', zona));
+    } else {
+      ok(await supabase.from('jefe_zonas').insert({ zona, jefe_id: jefeId }));
+    }
+  }
+  if (quitadas.length) ok(await supabase.from('jefe_zonas').delete().eq('jefe_id', jefeId).in('zona', quitadas));
+}
+
 /* ---------- Perfiles ---------- */
-/** Perfiles visibles, cada uno con su lista de USR (usrs: []) */
+/** Perfiles visibles, cada uno con sus USR (usrs: []) y sus zonas (zonas: [] — varias si es jefe) */
 export async function listarPerfiles() {
-  const [perfiles, usrs] = await Promise.all([
+  const [perfiles, usrs, jz] = await Promise.all([
     supabase.from('perfiles').select('id, dni, nombre, rol, zona, ve_todas_zonas, activo, creado_en')
       .order('rol').order('nombre').then(ok),
     listarUsrs(),
+    listarJefeZonas(),
   ]);
-  return perfiles.map((p) => ({ ...p, usrs: usrs.filter((u) => u.perfil_id === p.id).map((u) => u.usr) }));
+  return perfiles.map((p) => ({
+    ...p,
+    usrs: usrs.filter((u) => u.perfil_id === p.id).map((u) => u.usr),
+    zonas: p.rol === 'jefe' ? jz.filter((z) => z.jefe_id === p.id).map((z) => z.zona) : (p.zona ? [p.zona] : []),
+  }));
 }
 
 /** Supervisores activos (para el desplegable del admin al registrar) */
@@ -90,8 +115,8 @@ export const crearUsuario = ({ dni, password, nombre, rol, zona, ve_todas_zonas,
     password,
     nombre: String(nombre).trim().toUpperCase(),
     rol,
-    zona: ['jefe', 'supervisor'].includes(rol) ? zona : null,
-    ve_todas_zonas: rol === 'jefe' ? !!ve_todas_zonas : false,
+    zona: rol === 'supervisor' ? zona : null,   // el jefe tiene varias zonas (jefe_zonas)
+    ve_todas_zonas: false,
     usrs: usrs.map(normalizarUsr),
     reasignar: reasignar.map(normalizarUsr),
   });

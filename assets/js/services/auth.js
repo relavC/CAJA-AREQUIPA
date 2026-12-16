@@ -33,7 +33,8 @@ export async function cerrarSesion() {
   await supabase.auth.signOut();
 }
 
-/** Perfil del usuario conectado ({ id, dni, nombre, rol, zona, ve_todas_zonas }) o null */
+/** Perfil del usuario conectado ({ id, dni, nombre, rol, zona, zonas, usrs }) o null.
+ *  zonas: zonas asignadas al jefe zonal · usrs: sus USR del otro sistema */
 export async function obtenerPerfil() {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return null;
@@ -43,7 +44,13 @@ export async function obtenerPerfil() {
     .eq('id', session.user.id)
     .maybeSingle();
   if (error || !data || !data.activo) return null;
-  return data;
+  const [zonas, usrs] = await Promise.all([
+    data.rol === 'jefe'
+      ? supabase.from('jefe_zonas').select('zona').eq('jefe_id', data.id).order('zona').then((r) => (r.data || []).map((z) => z.zona))
+      : Promise.resolve(data.zona ? [data.zona] : []),
+    supabase.from('usuarios_sistema').select('usr').eq('perfil_id', data.id).order('usr').then((r) => (r.data || []).map((u) => u.usr)),
+  ]);
+  return { ...data, zonas, usrs };
 }
 
 /** Protege una página: si no hay sesión válida, manda al login (y vuelve después) */
@@ -59,9 +66,12 @@ export async function requerirSesion(rutaLogin = 'login.html') {
 
 /* ---------- Permisos (la base de datos los vuelve a validar) ---------- */
 export const puede = {
-  registrar: (p) => ['admin', 'supervisor'].includes(p?.rol),
+  // Status crédito, analista y comentario: supervisor (sus USR) y admin
   editarProspecciones: (p) => ['admin', 'supervisor'].includes(p?.rol),
+  cargarExcel: (p) => p?.rol === 'admin',
+  eliminarProspecciones: (p) => p?.rol === 'admin',
   verMetas: (p) => ['admin', 'gerente', 'jefe'].includes(p?.rol),
   verUsuarios: (p) => p?.rol === 'admin',
-  filtrarZona: (p) => ['admin', 'gerente'].includes(p?.rol) || (p?.rol === 'jefe' && p.ve_todas_zonas),
+  verGlobal: (p) => ['admin', 'gerente'].includes(p?.rol),
+  filtrarZona: (p) => ['admin', 'gerente'].includes(p?.rol) || (p?.rol === 'jefe' && (p.zonas?.length || 0) > 1),
 };

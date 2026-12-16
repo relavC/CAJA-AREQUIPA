@@ -48,6 +48,7 @@ Cuando haya un cambio nuevo, se agrega un archivo en [`supabase/migraciones/`](s
 |---|---|
 | `01-usuarios-sistema.sql` | Tabla de **USR** (usuarios del otro sistema) por supervisor. Después, vuelve a publicar `admin-usuarios` (paso 4). |
 | `02-usr-todos-los-roles.sql` | USR también para jefe zonal, gerente y admin (opcional); al cambiar de rol se conservan. Después, vuelve a publicar `admin-usuarios`. |
+| `03-carga-excel-y-jefes.sql` | **Prospecciones desde el Excel diario** (carga del admin) y **jefes zonales con varias zonas**. ⚠ Borra las prospecciones de prueba del formato anterior. Después, vuelve a publicar `admin-usuarios`. |
 
 ## 5. Claves
 

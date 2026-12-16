@@ -1,10 +1,11 @@
 /* =========================================================
    VISTA: Usuarios (solo admin)
    - Crear usuarios (DNI + contraseña inicial, rol, zona).
+   - Jefe zonal: varias zonas (casillas); cada zona tiene un solo jefe.
    - USR: usuarios del otro sistema de registro. Todos los roles pueden
      tenerlos (supervisor: al menos 1); cada persona puede tener varios y cada USR tiene
      un solo dueño (los registros con ese USR son de quien lo tiene).
-   - Editar nombre, rol, zona, "ve todas las zonas" y activo.
+   - Editar nombre, rol, zona (o zonas del jefe) y activo.
    - Eliminar usuarios (definitivo; no a quien tiene prospecciones).
    - Restablecer contraseña. Las contraseñas nunca se muestran:
      Supabase las guarda cifradas.
@@ -14,7 +15,7 @@
 import { $, $$ } from '../../utils/helpers.js';
 import { esc, vacio } from '../ui.js';
 import { ROLES } from '../../services/auth.js';
-import { listarPerfiles, crearUsuario, actualizarPerfil, cambiarPassword, eliminarUsuario, guardarUsrs, normalizarUsr, FORMATO_USR } from '../../services/usuarios.js';
+import { listarPerfiles, crearUsuario, actualizarPerfil, cambiarPassword, eliminarUsuario, guardarUsrs, guardarZonasJefe, normalizarUsr, FORMATO_USR } from '../../services/usuarios.js';
 import { fecha } from '../../services/prospecciones.js';
 import { listarZonas } from '../../services/zonas.js';
 
@@ -67,7 +68,11 @@ export async function render(el, { perfil, toast, vigente }) {
             <label class="control"><span>Rol *</span><select name="rol" required>${opcionesRol('supervisor')}</select></label>
             <label class="control" data-campo-zona><span>Zona *</span><select name="zona">${opcionesZona(zonas)}</select></label>
           </div>
-          <label class="check" data-campo-todas><input type="checkbox" name="ve_todas_zonas" /> El jefe puede ver <b>todas las zonas</b></label>
+          <div class="control zonas-jefe" data-campo-zonas-jefe>
+            <span>Zonas que ve el jefe zonal *</span>
+            <div class="zonas-checks" data-zonas-checks></div>
+            <small class="usr-ayuda">Cada zona tiene un solo jefe. Las marcadas en amarillo son de otro jefe: se le pasarán a este.</small>
+          </div>
           <div class="control usr-campo" data-campo-usr>
             <span data-usr-titulo>Usuarios del sistema (USR) *</span>
             <div class="usr-entrada">
@@ -140,6 +145,18 @@ export async function render(el, { perfil, toast, vigente }) {
   let editando = null;
   let passPara = null;
   let usrsForm = [];      // USR en el formulario abierto
+  const jefeDeZona = () => Object.fromEntries(usuarios.filter((u) => u.rol === 'jefe').flatMap((u) => u.zonas.map((z) => [z, u])));
+
+  function pintarZonasJefe(marcadas) {
+    const dueños = jefeDeZona();
+    $('[data-zonas-checks]', form).innerHTML = zonas.map((z) => {
+      const otro = dueños[z] && dueños[z].id !== editando?.id ? dueños[z] : null;
+      return `<label class="zona-check${otro ? ' zona-check--otro' : ''}" title="${otro ? `Hoy es de ${esc(otro.nombre)}` : ''}">
+        <input type="checkbox" value="${esc(z)}"${marcadas.includes(z) ? ' checked' : ''} /> ${esc(z)}
+        ${otro ? `<small>${esc(otro.nombre.split(' ')[0])}</small>` : ''}</label>`;
+    }).join('');
+  }
+  const zonasMarcadas = () => $$('[data-zonas-checks] input:checked', form).map((i) => i.value);
   const dueñoDe = () => Object.fromEntries(usuarios.flatMap((u) => u.usrs.map((x) => [x, u])));
 
   /* ---------- Tabla ---------- */
@@ -168,7 +185,9 @@ export async function render(el, { perfil, toast, vigente }) {
                 : u.rol === 'supervisor' ? '<span class="tag tag--warn">Sin USR</span>'
                 : '<span class="muted">—</span>'}</td>
               <td class="nowrap"><span class="rol-tag rol--${esc(u.rol)}">${esc(ROLES[u.rol])}</span></td>
-              <td class="nowrap">${u.rol === 'jefe' && u.ve_todas_zonas ? `${esc(u.zona)} <span class="tag tag--info">ve todas</span>` : esc(u.zona || '—')}</td>
+              <td>${u.rol === 'jefe'
+                ? (u.zonas.length ? `<div class="usr-lista">${u.zonas.map((z) => `<span class="zona-chip">${esc(z)}</span>`).join('')}</div>` : '<span class="tag tag--warn">Sin zonas</span>')
+                : esc(u.zona || '—')}</td>
               <td>${u.activo ? '<span class="tag tag--ok">Activo</span>' : '<span class="tag tag--muted">Inactivo</span>'}</td>
               <td class="nowrap">${esc(fecha(u.creado_en).slice(0, 10))}</td>
               <td class="actions-col"><div class="actions">
@@ -196,10 +215,10 @@ export async function render(el, { perfil, toast, vigente }) {
   /* ---------- Crear / editar ---------- */
   function ajustarCampos() {
     const rol = form.rol.value;
-    const conZona = ['jefe', 'supervisor'].includes(rol);
+    const conZona = rol === 'supervisor';
     $('[data-campo-zona]', form).hidden = !conZona;
     form.zona.required = conZona;
-    $('[data-campo-todas]', form).hidden = rol !== 'jefe';
+    $('[data-campo-zonas-jefe]', form).hidden = rol !== 'jefe';
     $('[data-usr-titulo]', form).textContent = `Usuarios del sistema (USR)${rol === 'supervisor' ? ' *' : ' · opcional'}`;
   }
 
@@ -234,6 +253,13 @@ export async function render(el, { perfil, toast, vigente }) {
     usrInput.focus();
   }
 
+  $('[data-zonas-checks]', form).addEventListener('change', (e) => {
+    const c = e.target;
+    if (!c.checked) return;
+    const otro = jefeDeZona()[c.value];
+    if (otro && otro.id !== editando?.id && !confirm(`La zona ${c.value} es de ${otro.nombre}.\n¿Pasarla a este jefe zonal?`)) c.checked = false;
+  });
+
   usrInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); agregarUsr(); } });
   usrInput.addEventListener('input', () => { usrInput.value = usrInput.value.replace(/\s+/g, '').toUpperCase(); });
   $('[data-usr-agregar]', form).addEventListener('click', agregarUsr);
@@ -259,10 +285,10 @@ export async function render(el, { perfil, toast, vigente }) {
       form.nombre.value = u.nombre;
       form.rol.value = u.rol;
       form.zona.value = u.zona || '';
-      form.ve_todas_zonas.checked = !!u.ve_todas_zonas;
       form.activo.checked = !!u.activo;
     }
     usrsForm = u ? [...u.usrs] : [];
+    pintarZonasJefe(u?.rol === 'jefe' ? u.zonas : []);
     usrInput.value = '';
     pintarUsrs();
     // El admin no puede quitarse a sí mismo el rol ni desactivarse
@@ -281,6 +307,7 @@ export async function render(el, { perfil, toast, vigente }) {
     if (!editando && !/^\d{8}$/.test(form.dni.value)) return error('El DNI debe tener 8 números.');
     if (!form.nombre.value) return error('Ingresa el nombre completo.');
     if (form.zona.required && !form.zona.value) return error('Selecciona la zona.');
+    if (form.rol.value === 'jefe' && !zonasMarcadas().length) return error('Marca al menos una zona para el jefe zonal.');
     if (normalizarUsr(usrInput.value)) return error('Tienes un USR escrito sin agregar: presiona Enter o "Agregar".');
     if (form.rol.value === 'supervisor' && !usrsForm.length) return error('El supervisor debe tener al menos un USR.');
     if (!editando) {
@@ -292,8 +319,8 @@ export async function render(el, { perfil, toast, vigente }) {
     const datos = {
       nombre: form.nombre.value,
       rol: form.rol.value,
-      zona: ['jefe', 'supervisor'].includes(form.rol.value) ? form.zona.value : null,
-      ve_todas_zonas: form.rol.value === 'jefe' && form.ve_todas_zonas.checked,
+      zona: form.rol.value === 'supervisor' ? form.zona.value : null,
+      ve_todas_zonas: false,
     };
     const btn = $('[data-guardar]', el);
     btn.disabled = true;
@@ -302,11 +329,21 @@ export async function render(el, { perfil, toast, vigente }) {
       if (editando) {
         await actualizarPerfil(editando.id, { ...datos, activo: form.activo.checked });
         await guardarUsrs(editando.id, usrsForm, { actuales: editando.usrs, dueños, reasignar: usrsForm });
+        if (datos.rol === 'jefe') {
+          const zonasDueño = Object.fromEntries(Object.entries(jefeDeZona()).map(([z, j]) => [z, j.id]));
+          await guardarZonasJefe(editando.id, zonasMarcadas(), {
+            actuales: editando.rol === 'jefe' ? editando.zonas : [], dueños: zonasDueño, reasignar: zonasMarcadas(),
+          });
+        }
         toast('Usuario actualizado.');
       } else {
         // Los USR que hoy son de otra persona (ya confirmados) se pasan al nuevo usuario
-        await crearUsuario({ ...datos, dni: form.dni.value, password: form.password.value,
+        const nuevo = await crearUsuario({ ...datos, dni: form.dni.value, password: form.password.value,
           usrs: usrsForm, reasignar: usrsForm.filter((x) => dueños[x]) });
+        if (datos.rol === 'jefe' && nuevo?.id) {
+          const zonasDueño = Object.fromEntries(Object.entries(jefeDeZona()).map(([z, j]) => [z, j.id]));
+          await guardarZonasJefe(nuevo.id, zonasMarcadas(), { actuales: [], dueños: zonasDueño, reasignar: zonasMarcadas() });
+        }
         toast(`Usuario creado. Ingresa con DNI ${form.dni.value}.`);
       }
       usuarios = await listarPerfiles();
@@ -355,7 +392,7 @@ export async function render(el, { perfil, toast, vigente }) {
       <ul class="modal__resumen">
         <li><span>DNI</span><b>${esc(u.dni)}</b></li>
         <li><span>Rol</span><b>${esc(ROLES[u.rol])}</b></li>
-        ${u.zona ? `<li><span>Zona</span><b>${esc(u.zona)}</b></li>` : ''}
+        ${u.zonas.length ? `<li><span>${u.rol === 'jefe' ? 'Zonas' : 'Zona'}</span><b>${esc(u.zonas.join(', '))}</b></li>` : ''}
         ${u.usrs.length ? `<li><span>USR</span><b>${esc(u.usrs.join(', '))}</b></li>` : ''}
       </ul>
       <p class="modal__nota"><i class="ri-information-line"></i>

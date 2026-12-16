@@ -15,24 +15,25 @@ const mesActual = () => store.mesDe(new Date().toISOString());
 
 export async function render(el, { perfil, toast, vigente }) {
   const global = ['admin', 'gerente'].includes(perfil.rol);
-  const [perfiles, datos, ZONAS] = await Promise.all([listarPerfiles(), store.listar(), listarZonas()]);
+  const [perfiles, datos, todasZonas] = await Promise.all([listarPerfiles(), store.listar(), listarZonas()]);
+  const ZONAS = global ? todasZonas : perfil.zonas;  // el jefe solo sus zonas
   if (!vigente()) return;
 
   const activos = perfiles.filter((p) => p.activo);
   const jefes = global ? activos.filter((p) => p.rol === 'jefe') : [];
   const supervisores = activos.filter((p) => p.rol === 'supervisor');
-  const puedeAsignar = (p) => global || (perfil.rol === 'jefe' && p.rol === 'supervisor' && p.zona === perfil.zona);
+  const puedeAsignar = (p) => global || (perfil.rol === 'jefe' && p.rol === 'supervisor' && perfil.zonas.includes(p.zona));
 
   let mes = mesActual();
-  let zona = global || perfil.ve_todas_zonas ? '' : perfil.zona;
+  let zona = '';
   let metas = {};
 
-  /** Desembolsado del mes: supervisor → lo suyo · jefe → su zona */
+  /** Desembolsado del mes (data del sistema): supervisor → registros de sus USR · jefe → sus zonas */
   function desembolsado(p) {
     return datos
-      .filter((r) => r.estado_credito === 'DESEMBOLSADO' && store.mesDe(r.fecha_desembolso) === mes
-        && (p.rol === 'jefe' ? r.zona === p.zona : r.supervisor_id === p.id))
-      .reduce((a, r) => a + (Number(r.monto) || 0), 0);
+      .filter((r) => r.fecha_desembolso && store.mesDe(r.fecha_desembolso) === mes
+        && (p.rol === 'jefe' ? p.zonas.includes(r.zona) : r.dueno_id === p.id))
+      .reduce((a, r) => a + (Number(r.monto_desembolsado) || 0), 0);
   }
 
   const fila = (p) => {
@@ -42,7 +43,9 @@ export async function render(el, { perfil, toast, vigente }) {
     return `
       <tr>
         <td><b>${esc(p.nombre)}</b><small class="muted-line">DNI ${esc(p.dni)}</small></td>
-        <td class="nowrap">${esc(p.zona || '—')}</td>
+        <td>${p.rol === 'jefe'
+          ? (p.zonas.length ? `<div class="usr-lista">${p.zonas.map((z) => `<span class="zona-chip">${esc(z)}</span>`).join('')}</div>` : '<span class="tag tag--warn">Sin zonas</span>')
+          : esc(p.zona || '—')}</td>
         <td>${editable
           ? `<div class="input-prefix input-prefix--sm"><span>S/</span><input type="number" min="0" step="0.01" inputmode="decimal"
                value="${meta || ''}" placeholder="Sin meta" data-meta="${esc(p.id)}" data-original="${meta || ''}" /></div>`
@@ -70,25 +73,26 @@ export async function render(el, { perfil, toast, vigente }) {
     metas = await listarMetas(mes);
     if (!vigente()) return;
     const supsVisibles = supervisores.filter((p) => !zona || p.zona === zona);
-    const jefesVisibles = jefes.filter((p) => !zona || p.zona === zona);
+    const jefesVisibles = jefes.filter((p) => !zona || p.zonas.includes(zona));
 
     el.innerHTML = `
       <section class="panel">
         <div class="panel__body">
           <form class="toolbar" data-metas-form>
             <label class="control"><span>Mes</span><input type="month" value="${mes}" data-mes required /></label>
-            ${global || perfil.ve_todas_zonas ? `<label class="control"><span>Zona</span>
+            ${ZONAS.length > 1 ? `<label class="control"><span>Zona</span>
               <select data-zona><option value="">Todas</option>${ZONAS.map((z) => `<option${z === zona ? ' selected' : ''}>${esc(z)}</option>`).join('')}</select></label>` : ''}
             <button type="submit" class="btn btn--primary btn--sm" data-guardar><i class="ri-save-3-line"></i> Guardar cambios</button>
           </form>
           <p class="resumen-nota"><i class="ri-information-line"></i>
             ${global ? 'Asignas metas a jefes zonales y supervisores. Deja el campo vacío para quitar la meta.'
-              : `Asignas metas a los supervisores de la zona ${esc(perfil.zona)}. Tu meta propia la asigna el gerente o el admin.`}
+              : `Asignas metas a los supervisores de tus zonas (${esc(perfil.zonas.join(', ') || 'sin zonas asignadas')}). Tu meta propia la asigna el gerente o el admin.`}
+            El avance usa los desembolsos de la data del sistema.
           </p>
         </div>
       </section>
-      ${global ? tabla('Jefes zonales', 'ri-user-star-line', jefesVisibles, 'Meta propia de cada jefe; el avance es el desembolsado de su zona.') : ''}
-      ${tabla('Supervisores', 'ri-team-line', supsVisibles, 'El avance es el desembolsado de las prospecciones de cada supervisor.')}`;
+      ${global ? tabla('Jefes zonales', 'ri-user-star-line', jefesVisibles, 'Meta propia de cada jefe; el avance es el desembolsado de sus zonas.') : ''}
+      ${tabla('Supervisores', 'ri-team-line', supsVisibles, 'El avance es el desembolsado de las prospecciones de los USR de cada supervisor.')}`;
 
     $('[data-mes]', el).addEventListener('change', (e) => { if (e.target.value) { mes = e.target.value; pintar(); } });
     $('[data-zona]', el)?.addEventListener('change', (e) => { zona = e.target.value; pintar(); });

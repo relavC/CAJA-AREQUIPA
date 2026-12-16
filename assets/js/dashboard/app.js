@@ -100,8 +100,8 @@ async function mostrarVista() {
 /** Texto bajo el título: qué datos está viendo este usuario */
 function alcance() {
   switch (perfil.rol) {
-    case 'supervisor': return `Tus prospecciones · ${perfil.zona}`;
-    case 'jefe': return perfil.ve_todas_zonas ? 'Todas las zonas' : `Zona ${perfil.zona}`;
+    case 'supervisor': return `Tus prospecciones${perfil.usrs.length ? ` (${perfil.usrs.join(', ')})` : ''} · ${perfil.zona}`;
+    case 'jefe': return perfil.zonas.length ? `${perfil.zonas.length === 1 ? 'Zona' : 'Zonas'} ${perfil.zonas.join(', ')}` : 'Sin zonas asignadas';
     default: return 'Todas las zonas';
   }
 }
@@ -123,7 +123,8 @@ async function iniciar() {
   if (!perfil) return;
 
   $('[data-user-name]').textContent = perfil.nombre;
-  $('[data-user-role]').textContent = ROLES[perfil.rol] + (perfil.zona ? ` · ${perfil.zona}` : '');
+  $('[data-user-role]').textContent = ROLES[perfil.rol]
+    + (perfil.rol === 'jefe' ? ` · ${perfil.zonas.length} zona(s)` : perfil.zona ? ` · ${perfil.zona}` : '');
   $('[data-user-initials]').textContent = perfil.nombre.split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
   $('[data-logout]').addEventListener('click', async () => {
     await cerrarSesion();

@@ -8,14 +8,14 @@ Todos inician sesión con **DNI + contraseña**. Solo el **Admin** crea usuarios
 
 | Acción | Supervisor | Jefe zonal | Gerente | Admin |
 |---|---|---|---|---|
-| Registrar prospección (**Prospecciones → Nuevo registro**) | ✅ a su nombre | ❌ | ❌ | ✅ |
-| Ver prospecciones | Solo las suyas | Su zona (o todas si el Admin lo permite) | Todas | Todas |
-| Editar / eliminar prospecciones | ✅ las suyas | ❌ | ❌ | ✅ |
-| Cambiar status de crédito | ✅ las suyas | ❌ | ❌ | ✅ |
+| Cargar el Excel diario de prospecciones | ❌ | ❌ | ❌ | ✅ |
+| Ver prospecciones | Las de sus USR | Las de los supervisores de sus zonas | Todas | Todas (incluye USR no encontrado) |
+| Editar Status crédito, Analista y Comentario | ✅ las suyas | ❌ | ❌ | ✅ |
+| Eliminar prospecciones | ❌ | ❌ | ❌ | ✅ |
 | Descargar CSV | Lo suyo | ✅ todo lo que ve | ✅ todo | ✅ todo |
-| Resumen | Lo suyo | Su zona + su meta propia | Global | Global |
-| Top 3 asesores | De sus propios registros | Global | Global | Global |
-| Asignar meta a supervisores | ❌ | ✅ de su zona | ✅ | ✅ |
+| Resumen | Lo suyo | Sus zonas + su meta propia | Global + avance por jefe zonal | Global + avance por jefe zonal |
+| Top 3 analistas | De sus registros | Global | Global | Global |
+| Asignar meta a supervisores | ❌ | ✅ de sus zonas | ✅ | ✅ |
 | Asignar meta a jefes | ❌ | ❌ | ✅ | ✅ |
 | Vista **Usuarios** | ❌ | ❌ | ❌ | ✅ |
 | Zonas, agencias, permisos | ❌ | ❌ | ❌ | ✅ |
@@ -33,13 +33,24 @@ Todos inician sesión con **DNI + contraseña**. Solo el **Admin** crea usuarios
 
 | Indicador | Cálculo |
 |---|---|
-| Monto desembolsado | Suma de montos *Desembolsado* con fecha_desembolso en el mes |
+| Monto desembolsado | Suma de MONDES (sistema) con FECDES en el mes |
 | Meta del mes | Supervisor: la suya · Jefe: su meta propia · Gerente/Admin: global |
 | % de avance | Desembolsado ÷ Meta |
 | Créditos prospectados | Registrados en el mes, sin contar *Perdido* |
 | Desembolsos por mes | Últimos 6 meses |
-| Top 3 asesores | DNI_Asesor con más monto desembolsado en el mes y su total |
+| Top 3 analistas | Analista con más monto desembolsado (sistema) en el mes y su total |
 
 ## Base de datos
 
 **Supabase (plan gratuito):** 500 MB de base de datos (≈ 400–500 mil registros), autenticación y permisos por rol (RLS) incluidos, PostgreSQL estándar (migrable). Pausa tras 1 semana sin uso y sin respaldos automáticos en el plan gratis → exportar CSV semanal. Escala al plan Pro cuando haga falta.
+
+## Prospecciones desde el Excel diario (migración 03)
+
+- **Carga (solo admin):** Prospecciones → **Cargar Excel** (`SeguimientoClientes`, .xls/.xlsx/.csv). Vista previa con nuevas, existentes, cambios y USR no encontrado; luego se confirma.
+- **Clave de cada registro:** DNI + FECREG + HORREG. Un registro que ya existe **no se duplica**.
+- **Registros existentes:** se actualizan solo las columnas del sistema (última respuesta, desembolso, etc.). **Status crédito, Analista y Comentario del supervisor nunca se modifican.**
+- **🔔 cambió:** si en una carga cambia la *Última respuesta (sistema)*, el registro se marca hasta que el supervisor lo revise (cambie status, analista o comentario).
+- **Dueño:** cada registro es de quien tenga su USR (USUREG) hoy. Si nadie lo tiene: *USR no encontrado* (solo admin y gerente). Al asignar el USR en Usuarios, los registros pasan a su dueño.
+- **Analista:** al cargar se llena con USUACT; el supervisor puede corregirlo.
+- **Montos de Resumen y Metas:** salen del sistema (FECDES / MONDES).
+- **Jefe zonal:** tiene varias zonas (Usuarios → Editar → casillas). Cada zona tiene un solo jefe. Ve las prospecciones de los supervisores de sus zonas (zona del supervisor dueño del USR).

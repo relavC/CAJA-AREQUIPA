@@ -616,3 +616,43 @@
 .modal__nota b { color: var(--color-text); }
 
 .btn[hidden] { display: none; }
+
+/* ---------- Carga diaria del Excel ---------- */
+.carga-ultima { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; padding: 0.65rem 1.4rem; font-size: var(--fs-xs); color: var(--color-text-muted); background: var(--color-bg-soft); border-bottom: 1px solid var(--color-border); }
+.carga-ultima b { color: var(--color-text); }
+.carga-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0.6rem; }
+.carga-resumen li { display: grid; gap: 0.15rem; padding: 0.75rem; border-radius: var(--radius-md); background: var(--color-bg-soft); border: 1px solid var(--color-border); }
+.carga-resumen b { font-size: 1.35rem; }
+.carga-resumen span { font-size: var(--fs-xs); color: var(--color-text-muted); }
+.carga-resumen .is-ok { background: #e6f4ea; border-color: #b7dfc3; }
+.carga-resumen .is-warn { background: #fef7d6; border-color: #f3e1a6; }
+.carga-resumen .is-bad { background: #fdecec; border-color: #f5c2c2; }
+.alert span { line-height: 1.6; }
+
+/* 🔔 cambios del sistema */
+.cambio-tag { display: inline-block; margin-top: 0.25rem; padding: 0.1rem 0.5rem; border-radius: var(--radius-full); background: #fff4d6; color: #8a6100; font-size: 0.7rem; font-weight: 800; white-space: nowrap; }
+.table--registros tr.fila-cambio td { background: #fffbeb; }
+.aviso-cambios { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; padding: 0.6rem 1rem; background: #fffbeb; border-bottom: 1px solid #f3e1a6; font-size: var(--fs-sm); color: #8a6100; }
+.cell-respuesta { min-width: 170px; }
+.cell-respuesta .resp-sis { display: block; font-size: var(--fs-xs); font-weight: 600; }
+.cell-cliente { min-width: 200px; }
+.cell-cliente small { display: block; margin-top: 0.2rem; color: var(--color-text-muted); font-size: var(--fs-xs); }
+
+/* Detalle */
+.detalle__titulo { font-size: var(--fs-sm); color: var(--color-primary); margin-top: 0.25rem; }
+.detalle { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem 1rem; }
+.detalle div { padding: 0.5rem 0.7rem; border-radius: var(--radius-sm); background: var(--color-bg-soft); min-width: 0; }
+.detalle dt { font-size: 0.7rem; font-weight: 700; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.detalle dd { margin: 0.15rem 0 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+@media (max-width: 640px) { .detalle { grid-template-columns: 1fr; } }
+
+/* Zonas del jefe zonal */
+.zona-chip { display: inline-block; padding: 0.15rem 0.5rem; border-radius: var(--radius-full); background: #e6f4ea; color: #137333; font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; }
+.zonas-jefe[hidden] { display: none; }
+.zonas-jefe > span { font-weight: 600; color: var(--color-text-muted); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.04em; }
+.zonas-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.4rem; padding: 0.5rem; border: 1px dashed var(--color-border); border-radius: var(--radius-sm); }
+.zona-check { display: flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.5rem; border-radius: var(--radius-sm); font-size: var(--fs-sm); cursor: pointer; }
+.zona-check:hover { background: var(--color-bg-soft); }
+.zona-check input { width: 16px; height: 16px; accent-color: var(--color-primary); }
+.zona-check small { margin-left: auto; color: #8a6100; font-size: 0.68rem; }
+.zona-check--otro { background: #fffbeb; }

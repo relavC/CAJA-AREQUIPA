@@ -7,9 +7,11 @@
 import { $, $$ } from '../../utils/helpers.js';
 import { esc, vacio } from '../ui.js';
 import { listarZonas, crearZona, eliminarZona, usuariosPorZona, normalizarZona } from '../../services/zonas.js';
+import { listarJefeZonas, listarPerfiles } from '../../services/usuarios.js';
 
 export async function render(el, { toast, vigente }) {
   let [zonas, uso] = await Promise.all([listarZonas({ recargar: true }), usuariosPorZona()]);
+  let jefeDe = await jefesPorZona();
   if (!vigente()) return;
   let borrando = null;
 
@@ -18,7 +20,7 @@ export async function render(el, { toast, vigente }) {
       <div class="panel__head">
         <div>
           <h2><i class="ri-map-pin-2-line"></i> Zonas</h2>
-          <p>Las zonas se usan al crear supervisores y jefes zonales, y para filtrar prospecciones y metas.</p>
+          <p>Las zonas se usan al crear supervisores, se asignan a los jefes zonales (en Usuarios) y sirven para filtrar prospecciones y metas.</p>
         </div>
       </div>
       <div class="panel__body">
@@ -57,11 +59,12 @@ export async function render(el, { toast, vigente }) {
     tabla.innerHTML = `
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>#</th><th>Zona</th><th class="num">Usuarios</th><th class="actions-col">Acciones</th></tr></thead>
+          <thead><tr><th>#</th><th>Zona</th><th>Jefe zonal</th><th class="num">Supervisores</th><th class="actions-col">Acciones</th></tr></thead>
           <tbody>${zonas.map((z, i) => `
             <tr>
               <td class="muted">${i + 1}</td>
               <td><b>${esc(z)}</b></td>
+              <td>${jefeDe[z] ? esc(jefeDe[z]) : '<span class="tag tag--warn">Sin jefe</span>'}</td>
               <td class="num">${uso[z] || 0}</td>
               <td class="actions-col"><div class="actions">
                 <button class="btn btn--danger btn--xs" data-eliminar="${esc(z)}"><i class="ri-delete-bin-line"></i> Eliminar</button>
@@ -74,7 +77,7 @@ export async function render(el, { toast, vigente }) {
   }
 
   async function recargar() {
-    [zonas, uso] = await Promise.all([listarZonas({ recargar: true }), usuariosPorZona()]);
+    [zonas, uso, jefeDe] = await Promise.all([listarZonas({ recargar: true }), usuariosPorZona(), jefesPorZona()]);
     pintar();
   }
 
@@ -138,4 +141,11 @@ export async function render(el, { toast, vigente }) {
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 
   pintar();
+}
+
+/** { ZONA: 'NOMBRE DEL JEFE' } */
+async function jefesPorZona() {
+  const [jz, perfiles] = await Promise.all([listarJefeZonas(), listarPerfiles()]);
+  const nombre = Object.fromEntries(perfiles.map((p) => [p.id, p.nombre]));
+  return Object.fromEntries(jz.map((z) => [z.zona, nombre[z.jefe_id] || '—']));
 }

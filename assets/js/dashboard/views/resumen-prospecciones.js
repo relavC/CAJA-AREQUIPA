@@ -1,12 +1,13 @@
 /* =========================================================
    VISTA: Resumen (datos reales, según el rol)
-   - Monto desembolsado (por fecha_desembolso del mes)
+   - Monto desembolsado: data del sistema (FECDES / MONDES del Excel)
    - Meta del mes: supervisor → la suya · jefe → su meta propia
      · gerente/admin → global (suma de metas de los jefes; si no
      hay, suma de metas de los supervisores)
    - % de avance, créditos prospectados (sin Perdido)
    - Desembolsos de los últimos 6 meses
-   - Top 3 asesores: supervisor → sus asesores · resto → global
+   - Top 3 analistas: supervisor → los de sus registros · resto → global
+   - Gerente y admin: avance por jefe zonal (suma de sus zonas)
    ========================================================= */
 import { $ } from '../../utils/helpers.js';
 import { esc, soles, num, pct, kpi, barra, vacio } from '../ui.js';
@@ -42,9 +43,10 @@ function abreviar(v) {
 
 /* ---------- Cálculos sobre las prospecciones visibles ---------- */
 export function calcular(registros, mes) {
-  const desembolsados = registros.filter((r) => r.estado_credito === 'DESEMBOLSADO' && r.fecha_desembolso);
+  // Desembolsos según el sistema (FECDES / MONDES)
+  const desembolsados = registros.filter((r) => r.fecha_desembolso && Number(r.monto_desembolsado) > 0);
   const delMes = desembolsados.filter((r) => store.mesDe(r.fecha_desembolso) === mes);
-  const suma = (lista) => lista.reduce((a, r) => a + (Number(r.monto) || 0), 0);
+  const suma = (lista) => lista.reduce((a, r) => a + (Number(r.monto_desembolsado) || 0), 0);
   return {
     montoDesembolsado: suma(delMes),
     creditosDesembolsados: delMes.length,
@@ -53,6 +55,18 @@ export function calcular(registros, mes) {
       mes: m, monto: suma(desembolsados.filter((r) => store.mesDe(r.fecha_desembolso) === m)),
     })),
   };
+}
+
+/** Avance de cada jefe zonal: suma de los desembolsos de sus zonas vs su meta propia */
+function avancePorJefe(perfiles, metas, registros, mes) {
+  return perfiles.filter((p) => p.rol === 'jefe' && p.activo).map((j) => {
+    const zonas = j.zonas || [];
+    const delJefe = registros.filter((r) => zonas.includes(r.zona) && r.fecha_desembolso
+      && store.mesDe(r.fecha_desembolso) === mes && Number(r.monto_desembolsado) > 0);
+    const monto = delJefe.reduce((a, r) => a + Number(r.monto_desembolsado), 0);
+    const meta = metas[j.id] || 0;
+    return { jefe: j, zonas, monto, creditos: delJefe.length, meta, avance: meta ? monto / meta : null };
+  }).sort((a, b) => (b.avance ?? -1) - (a.avance ?? -1) || b.monto - a.monto);
 }
 
 /** Meta del mes que corresponde al rol */
@@ -80,6 +94,7 @@ export async function render(el, { perfil, vigente }) {
     const meta = metaDelRol(perfil, metas, perfiles);
     const avance = meta.monto ? c.montoDesembolsado / meta.monto : 0;
     const maxMes = Math.max(...c.porMes.map((x) => x.monto), 1);
+    const jefes = global ? avancePorJefe(perfiles, metas, datos, mes) : [];
     const sinMeta = puede.verMetas(perfil) && perfil.rol !== 'jefe'
       ? '<a href="#metas">Asignar metas</a>'
       : 'Aún no tiene meta asignada';
@@ -91,8 +106,9 @@ export async function render(el, { perfil, vigente }) {
             <input type="month" value="${mes}" max="${mesActual()}" data-mes required /></label>
           <p class="resumen-nota"><i class="ri-information-line"></i>
             ${perfil.rol === 'supervisor' ? 'Ves tus propias prospecciones y tu meta.'
-              : perfil.rol === 'jefe' ? `Ves ${perfil.ve_todas_zonas ? 'todas las zonas' : `la zona ${esc(perfil.zona)}`} y tu meta propia. El top 3 es global.`
+              : perfil.rol === 'jefe' ? `Ves tus zonas (${esc(perfil.zonas.join(', ') || 'sin zonas asignadas')}) y tu meta propia. El top 3 es global.`
               : 'Ves todas las zonas. El top 3 es global.'}
+            Los montos desembolsados salen de la data del sistema (Excel).
           </p>
         </div>
       </section>
@@ -122,8 +138,8 @@ export async function render(el, { perfil, vigente }) {
 
         <section class="panel">
           <div class="panel__head">
-            <h2><i class="ri-trophy-line"></i> Top 3 asesores del mes</h2>
-            <p>${perfil.rol === 'supervisor' ? 'Entre tus asesores' : 'Global: todas las zonas'}</p>
+            <h2><i class="ri-trophy-line"></i> Top 3 analistas del mes</h2>
+            <p>${perfil.rol === 'supervisor' ? 'En tus prospecciones' : 'Global: todas las zonas'}</p>
           </div>
           <div class="panel__body">
             ${top3.length ? `
@@ -132,8 +148,8 @@ export async function render(el, { perfil, vigente }) {
                   <li class="top3__item top3__item--${i + 1}">
                     <span class="top3__pos">${i + 1}</span>
                     <div class="top3__info">
-                      <small>DNI_Asesor</small>
-                      <strong>${esc(a.dni)}</strong>
+                      <small>Analista</small>
+                      <strong>${esc(a.asesor)}</strong>
                       ${barra(a.monto / top3[0].monto, false)}
                     </div>
                     <div class="top3__monto">
@@ -142,10 +158,36 @@ export async function render(el, { perfil, vigente }) {
                     </div>
                   </li>`).join('')}
               </ol>`
-              : vacio('ri-trophy-line', 'Aún no hay desembolsos este mes', 'El ranking aparece cuando una prospección pasa a Desembolsado.')}
+              : vacio('ri-trophy-line', 'Aún no hay desembolsos este mes', 'El ranking aparece cuando el sistema registra desembolsos con analista.')}
           </div>
         </section>
-      </div>`;
+      </div>
+
+      ${global ? `
+      <section class="panel">
+        <div class="panel__head">
+          <div><h2><i class="ri-user-star-line"></i> Avance por jefe zonal</h2>
+          <p>Desembolsado del mes en las zonas de cada jefe frente a su meta propia.</p></div>
+        </div>
+        <div class="panel__body panel__body--flush">
+          ${jefes.length ? `
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th>Jefe zonal</th><th>Zonas</th><th class="num">Meta del mes</th><th class="num">Desembolsado</th><th class="num">Créditos</th><th>Avance</th></tr></thead>
+                <tbody>${jefes.map((x) => `
+                  <tr>
+                    <td><b>${esc(x.jefe.nombre)}</b></td>
+                    <td>${x.zonas.length ? `<div class="usr-lista">${x.zonas.map((z) => `<span class="zona-chip">${esc(z)}</span>`).join('')}</div>` : '<span class="tag tag--warn">Sin zonas</span>'}</td>
+                    <td class="num">${x.meta ? soles(x.meta) : '<span class="muted">Sin meta</span>'}</td>
+                    <td class="num">${soles(x.monto)}</td>
+                    <td class="num">${num(x.creditos)}</td>
+                    <td><div class="cell-progress"><b>${x.avance == null ? '—' : pct(x.avance)}</b>${barra(x.avance || 0)}</div></td>
+                  </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>` : vacio('ri-user-star-line', 'No hay jefes zonales activos', 'Créalos en Usuarios y asígnales sus zonas.')}
+        </div>
+      </section>` : ''}`;
 
     $('[data-mes]', el).addEventListener('change', (e) => {
       if (!e.target.value) return;

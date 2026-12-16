@@ -76,7 +76,7 @@ Deno.serve(async (req) => {
       const dni = String(body.dni ?? '').trim();
       const nombre = String(body.nombre ?? '').trim().toUpperCase();
       const rol = String(body.rol ?? '');
-      const conZona = rol === 'jefe' || rol === 'supervisor';
+      const conZona = rol === 'supervisor'; // el jefe zonal tiene varias zonas: se asignan aparte (jefe_zonas)
       const zona = conZona ? String(body.zona ?? '') : null;
       const password = String(body.password ?? '');
 
@@ -115,7 +115,7 @@ Deno.serve(async (req) => {
 
       const { error: e2 } = await admin.from('perfiles').insert({
         id: data.user.id, dni, nombre, rol, zona,
-        ve_todas_zonas: rol === 'jefe' ? !!body.ve_todas_zonas : false,
+        ve_todas_zonas: false,
       });
       if (e2) {
         await admin.auth.admin.deleteUser(data.user.id); // no deja usuarios a medias
