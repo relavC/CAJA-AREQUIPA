@@ -119,7 +119,7 @@ export async function render(el, { perfil, toast, vigente }) {
           <h3><i class="ri-file-search-line"></i> Detalle de la prospección</h3>
           <button type="button" class="icon-btn" data-cerrar aria-label="Cerrar"><i class="ri-close-line"></i></button>
         </header>
-        <div class="modal__body" data-detalle></div>
+        <div class="modal__body" data-detalle-cuerpo></div>
         <footer class="modal__foot"><button type="button" class="btn btn--ghost btn--sm" data-cerrar>Cerrar</button></footer>
       </div>
     </dialog>
@@ -255,7 +255,7 @@ export async function render(el, { perfil, toast, vigente }) {
                 <td class="nowrap" data-celda-analista>${texto(r.analista)}</td>
                 <td class="cell-comment" data-celda-comentario>${texto(r.comentario)}</td>
                 <td class="actions-col"><div class="actions">
-                  <button class="btn btn--ghost btn--xs" data-detalle="${esc(r.id)}"><i class="ri-eye-line"></i> Ver</button>
+                  <button class="btn btn--ghost btn--xs" data-ver-detalle="${esc(r.id)}"><i class="ri-file-search-line"></i> Detalle</button>
                   ${editable ? `<button class="btn btn--ghost btn--xs" data-editar="${esc(r.id)}"><i class="ri-pencil-line"></i> Editar</button>` : ''}
                   ${esAdmin ? `<button class="btn btn--danger btn--xs" data-borrar="${esc(r.id)}" aria-label="Eliminar"><i class="ri-delete-bin-line"></i></button>` : ''}
                 </div></td>
@@ -287,8 +287,8 @@ export async function render(el, { perfil, toast, vigente }) {
       $('[data-f="ver"]', el).value = 'cambios';
       pintar(); return;
     }
-    const det = e.target.closest('[data-detalle]');
-    if (det) return abrirDetalle(obtener(det.dataset.detalle));
+    const det = e.target.closest('[data-ver-detalle]');
+    if (det) return abrirDetalle(obtener(det.dataset.verDetalle));
     const ed = e.target.closest('[data-editar]');
     if (ed) return abrirEditar(obtener(ed.dataset.editar));
     const br = e.target.closest('[data-borrar]');
@@ -307,7 +307,7 @@ export async function render(el, { perfil, toast, vigente }) {
   function abrirDetalle(r) {
     if (!r) return;
     const filaDet = (n, v) => `<div><dt>${n}</dt><dd>${v}</dd></div>`;
-    $('[data-detalle]', el).innerHTML = `
+    $('[data-detalle-cuerpo]', el).innerHTML = `
       <h4 class="detalle__titulo">Cliente</h4>
       <dl class="detalle">
         ${filaDet('Documento', docCliente(r))}${filaDet('Nombre', texto(r.nombre_cliente))}
