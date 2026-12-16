@@ -14,6 +14,7 @@ import { esc, vacio } from '../ui.js';
 import * as store from '../../services/prospecciones.js';
 import { leerExcel } from '../../services/excel.js';
 import { listarZonas } from '../../services/zonas.js';
+import { listarSupervisores } from '../../services/usuarios.js';
 import { puede } from '../../services/auth.js';
 import { ordenar, alternarOrden, thOrden } from '../../utils/orden.js';
 
@@ -65,6 +66,8 @@ export async function render(el, { perfil, toast, vigente }) {
   let datos = await store.listar();
   const zonas = conZona ? (global ? await listarZonas() : perfil.zonas) : [];
   const cargas = esAdmin ? await store.ultimasCargas(1) : [];
+  // Todos los supervisores visibles (jefe: los de sus zonas), aunque aún no tengan registros
+  const supervisores = conSupervisor ? (await listarSupervisores()).map((x) => x.nombre) : [];
   if (!vigente()) return;
 
   // Mes: por defecto el actual; "según" registro, desembolso o ambos (un crédito registrado el 21/11
@@ -203,7 +206,13 @@ export async function render(el, { perfil, toast, vigente }) {
 
   function llenarFiltros() {
     const sup = $('[data-filtro-supervisor]', el);
-    if (sup) sup.innerHTML = `<option value="">Todos</option>${opciones(unicos(datos.map((r) => r.supervisor)), f.supervisor)}`;
+    if (sup) {
+      const cuenta = {};
+      datos.filter(enMes).forEach((r) => { if (r.supervisor) cuenta[r.supervisor] = (cuenta[r.supervisor] || 0) + 1; });
+      const nombres = unicos([...supervisores, ...datos.map((r) => r.supervisor)]);
+      sup.innerHTML = '<option value="">Todos</option>' + nombres.map((n) =>
+        `<option value="${esc(n)}"${n === f.supervisor ? ' selected' : ''}>${esc(n)} (${cuenta[n] || 0})</option>`).join('');
+    }
     const resp = $('[data-filtro-respuesta]', el);
     resp.innerHTML = `<option value="">Todas</option>${opciones(unicos(datos.map((r) => r.ultima_respuesta)), f.respuesta)}`
       + `<option value="__vacia"${f.respuesta === '__vacia' ? ' selected' : ''}>(Sin respuesta)</option>`;
@@ -327,6 +336,7 @@ export async function render(el, { perfil, toast, vigente }) {
   $$('[data-f]', el).forEach((c) => c.addEventListener('input', () => {
     f[c.dataset.f] = c.value;
     f.pagina = 1;
+    if (c.dataset.f === 'mes' || c.dataset.f === 'segun') llenarFiltros();   // conteos del mes
     pintar();
   }));
 
