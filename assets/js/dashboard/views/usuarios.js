@@ -16,16 +16,17 @@ import { esc, vacio } from '../ui.js';
 import { ROLES } from '../../services/auth.js';
 import { listarPerfiles, crearUsuario, actualizarPerfil, cambiarPassword, eliminarUsuario, guardarUsrs, normalizarUsr, FORMATO_USR } from '../../services/usuarios.js';
 import { fecha } from '../../services/prospecciones.js';
-import { ZONAS } from '../../data/prospecciones.js';
+import { listarZonas } from '../../services/zonas.js';
 
 const MIN_PASS = 8;
 const opcionesRol = (sel = '') => Object.entries(ROLES)
   .map(([v, n]) => `<option value="${v}"${v === sel ? ' selected' : ''}>${n}</option>`).join('');
-const opcionesZona = (sel = '') => `<option value="">Selecciona</option>${ZONAS
+const opcionesZona = (zonas, sel = '') => `<option value="">Selecciona</option>${zonas
   .map((z) => `<option${z === sel ? ' selected' : ''}>${esc(z)}</option>`).join('')}`;
 
 export async function render(el, { perfil, toast, vigente }) {
   let usuarios = await listarPerfiles();
+  const zonas = await listarZonas({ recargar: true });
   if (!vigente()) return;
   const f = { texto: '', rol: '', estado: 'activos' };
 
@@ -64,7 +65,7 @@ export async function render(el, { perfil, toast, vigente }) {
             <label class="control"><span>Nombre completo *</span>
               <input name="nombre" required maxlength="120" autocomplete="off" /></label>
             <label class="control"><span>Rol *</span><select name="rol" required>${opcionesRol('supervisor')}</select></label>
-            <label class="control" data-campo-zona><span>Zona *</span><select name="zona">${opcionesZona()}</select></label>
+            <label class="control" data-campo-zona><span>Zona *</span><select name="zona">${opcionesZona(zonas)}</select></label>
           </div>
           <label class="check" data-campo-todas><input type="checkbox" name="ve_todas_zonas" /> El jefe puede ver <b>todas las zonas</b></label>
           <div class="control usr-campo" data-campo-usr>

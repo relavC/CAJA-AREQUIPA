@@ -614,3 +614,5 @@
 
 .modal__nota { font-size: var(--fs-xs); color: var(--color-text-muted); line-height: 1.5; }
 .modal__nota b { color: var(--color-text); }
+
+.btn[hidden] { display: none; }

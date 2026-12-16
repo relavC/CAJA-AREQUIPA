@@ -44,6 +44,9 @@ export function mensajeError(error) {
   if (/dni_asesor/.test(m)) return 'El DNI_Asesor debe tener 8 números.';
   if (/supervisor válido/.test(m)) return 'Elige un supervisor válido.';
   if (/usuarios_sistema_pkey/.test(m)) return 'Ese USR ya pertenece a otra persona.';
+  if (/prospecciones_zona_fkey/.test(m)) return 'No se puede eliminar la zona: tiene prospecciones registradas.';
+  if (/perfiles_zona_fkey/.test(m)) return 'No se puede eliminar la zona: tiene usuarios asignados. Cámbialos de zona primero.';
+  if (/zonas_pkey/.test(m)) return 'Esa zona ya existe.';
   if (/usuarios_sistema_usr_check/.test(m)) return 'USR no válido: usa letras, números, _ . - (3 a 30 caracteres, sin espacios).';
   if (/Solo los supervisores pueden tener USR/.test(m)) return 'Solo los supervisores pueden tener USR.';
   if (/JWT|session|token/i.test(m)) return 'Tu sesión expiró. Vuelve a ingresar.';

@@ -7,7 +7,8 @@
    ========================================================= */
 import { $, $$ } from '../../utils/helpers.js';
 import { esc, vacio } from '../ui.js';
-import { AGENCIAS, ZONAS } from '../../data/prospecciones.js';
+import { AGENCIAS } from '../../data/prospecciones.js';
+import { listarZonas } from '../../services/zonas.js';
 import * as store from '../../services/prospecciones.js';
 import { listarSupervisores } from '../../services/usuarios.js';
 import { puede } from '../../services/auth.js';
@@ -61,6 +62,7 @@ export async function render(el, { perfil, toast, vigente }) {
 
   let datos = await store.listar();
   const supervisoresAdmin = esAdmin ? await listarSupervisores() : [];
+  const ZONAS = conZona ? await listarZonas() : [];
   if (!vigente()) return;
 
   const f = { texto: '', zona: '', supervisor: '', agencia: '', estado: '', pagina: 1 };

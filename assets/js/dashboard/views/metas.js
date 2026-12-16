@@ -9,13 +9,13 @@ import { $, $$ } from '../../utils/helpers.js';
 import { esc, soles, pct, barra, vacio } from '../ui.js';
 import * as store from '../../services/prospecciones.js';
 import { listarPerfiles, listarMetas, guardarMeta } from '../../services/usuarios.js';
-import { ZONAS } from '../../data/prospecciones.js';
+import { listarZonas } from '../../services/zonas.js';
 
 const mesActual = () => store.mesDe(new Date().toISOString());
 
 export async function render(el, { perfil, toast, vigente }) {
   const global = ['admin', 'gerente'].includes(perfil.rol);
-  const [perfiles, datos] = await Promise.all([listarPerfiles(), store.listar()]);
+  const [perfiles, datos, ZONAS] = await Promise.all([listarPerfiles(), store.listar(), listarZonas()]);
   if (!vigente()) return;
 
   const activos = perfiles.filter((p) => p.activo);

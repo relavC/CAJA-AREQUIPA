@@ -1,6 +1,7 @@
 /* =========================================================
    DATOS DEL FORMULARIO DE PROSPECCIONES
-   Agencias y zonas. Los supervisores salen de los usuarios que crea el admin.
+   Agencias. Las zonas se administran en Dashboard → Zonas (base de datos)
+   y los supervisores salen de los usuarios que crea el admin.
    ========================================================= */
 
 /** Agencias Caja Arequipa */
@@ -239,20 +240,4 @@ export const AGENCIAS = [
   'YURIMAGUAS',
   'ZAPALLAL',
   'ZARATE',
-];
-
-/** Zonas (se usarán al crear usuarios: supervisor y jefe zonal) */
-export const ZONAS = [
-  'AREQUIPA I',
-  'AREQUIPA II',
-  'AYACUCHO',
-  'CENTRO',
-  'ORIENTE',
-  'CAJAMARCA',
-  'CUSCO',
-  'PUERTO MALDONADO',
-  'ICA',
-  'JULIACA',
-  'TACNA',
-  'LIMA',
 ];

@@ -11,6 +11,7 @@ import * as vResumen from './views/resumen-prospecciones.js';
 import * as vProspecciones from './views/prospecciones.js';
 import * as vMetas from './views/metas.js';
 import * as vUsuarios from './views/usuarios.js';
+import * as vZonas from './views/zonas.js';
 
 const TODOS = ['admin', 'gerente', 'jefe', 'supervisor'];
 
@@ -19,6 +20,7 @@ const RUTAS = {
   prospecciones: { titulo: 'Prospecciones', icono: 'ri-file-list-3-line', roles: TODOS, vista: vProspecciones },
   metas:         { titulo: 'Metas',         icono: 'ri-flag-2-line',      roles: ['admin', 'gerente', 'jefe'], vista: vMetas },
   usuarios:      { titulo: 'Usuarios',      icono: 'ri-team-line',        roles: ['admin'], vista: vUsuarios },
+  zonas:         { titulo: 'Zonas',         icono: 'ri-map-pin-2-line',   roles: ['admin'], vista: vZonas },
 };
 
 // Enlaces antiguos (#registros) siguen funcionando
