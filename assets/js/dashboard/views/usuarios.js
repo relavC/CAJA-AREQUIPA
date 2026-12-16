@@ -1,8 +1,8 @@
 /* =========================================================
    VISTA: Usuarios (solo admin)
    - Crear usuarios (DNI + contraseña inicial, rol, zona).
-   - USR: usuarios del otro sistema de registro. Solo supervisores,
-     al menos 1; un supervisor puede tener varios y cada USR tiene
+   - USR: usuarios del otro sistema de registro. Todos los roles pueden
+     tenerlos (supervisor: al menos 1); cada persona puede tener varios y cada USR tiene
      un solo dueño (los registros con ese USR son de quien lo tiene).
    - Editar nombre, rol, zona, "ve todas las zonas" y activo.
    - Eliminar usuarios (definitivo; no a quien tiene prospecciones).
@@ -69,13 +69,13 @@ export async function render(el, { perfil, toast, vigente }) {
           </div>
           <label class="check" data-campo-todas><input type="checkbox" name="ve_todas_zonas" /> El jefe puede ver <b>todas las zonas</b></label>
           <div class="control usr-campo" data-campo-usr>
-            <span>Usuarios del sistema (USR) *</span>
+            <span data-usr-titulo>Usuarios del sistema (USR) *</span>
             <div class="usr-entrada">
               <input data-usr-input maxlength="30" autocomplete="off" placeholder="Escribe un USR y presiona Enter" />
               <button type="button" class="btn btn--ghost btn--sm" data-usr-agregar><i class="ri-add-line"></i> Agregar</button>
             </div>
             <div class="usr-chips" data-usr-chips></div>
-            <small class="usr-ayuda">Un supervisor puede tener varios USR. Cada USR pertenece a una sola persona: sus registros serán de quien lo tenga.</small>
+            <small class="usr-ayuda">Puede tener varios USR. Cada USR pertenece a una sola persona: sus registros serán de quien lo tenga.</small>
           </div>
           <label class="check" data-campo-activo><input type="checkbox" name="activo" checked /> Usuario <b>activo</b> (puede ingresar)</label>
           <div class="form-grid form-grid--2" data-campos-pass>
@@ -164,9 +164,9 @@ export async function render(el, { perfil, toast, vigente }) {
             <tr>
               <td class="nowrap"><b>${esc(u.dni)}</b></td>
               <td>${esc(u.nombre)}${u.id === perfil.id ? ' <span class="tag tag--info">Tú</span>' : ''}</td>
-              <td>${u.rol !== 'supervisor' ? '<span class="muted">—</span>'
-                : u.usrs.length ? `<div class="usr-lista">${u.usrs.map((x) => `<span class="usr-chip">${esc(x)}</span>`).join('')}</div>`
-                : '<span class="tag tag--warn">Sin USR</span>'}</td>
+              <td>${u.usrs.length ? `<div class="usr-lista">${u.usrs.map((x) => `<span class="usr-chip">${esc(x)}</span>`).join('')}</div>`
+                : u.rol === 'supervisor' ? '<span class="tag tag--warn">Sin USR</span>'
+                : '<span class="muted">—</span>'}</td>
               <td class="nowrap"><span class="rol-tag rol--${esc(u.rol)}">${esc(ROLES[u.rol])}</span></td>
               <td class="nowrap">${u.rol === 'jefe' && u.ve_todas_zonas ? `${esc(u.zona)} <span class="tag tag--info">ve todas</span>` : esc(u.zona || '—')}</td>
               <td>${u.activo ? '<span class="tag tag--ok">Activo</span>' : '<span class="tag tag--muted">Inactivo</span>'}</td>
@@ -200,7 +200,7 @@ export async function render(el, { perfil, toast, vigente }) {
     $('[data-campo-zona]', form).hidden = !conZona;
     form.zona.required = conZona;
     $('[data-campo-todas]', form).hidden = rol !== 'jefe';
-    $('[data-campo-usr]', form).hidden = rol !== 'supervisor';
+    $('[data-usr-titulo]', form).textContent = `Usuarios del sistema (USR)${rol === 'supervisor' ? ' *' : ' · opcional'}`;
   }
 
   /* ---------- USR (etiquetas) ---------- */
@@ -283,8 +283,6 @@ export async function render(el, { perfil, toast, vigente }) {
     if (form.zona.required && !form.zona.value) return error('Selecciona la zona.');
     if (normalizarUsr(usrInput.value)) return error('Tienes un USR escrito sin agregar: presiona Enter o "Agregar".');
     if (form.rol.value === 'supervisor' && !usrsForm.length) return error('El supervisor debe tener al menos un USR.');
-    if (editando?.rol === 'supervisor' && form.rol.value !== 'supervisor' && editando.usrs.length
-        && !confirm(`Al cambiar el rol, ${editando.nombre} dejará de tener sus USR (${editando.usrs.join(', ')}). ¿Continuar?`)) return;
     if (!editando) {
       if (form.password.value.length < MIN_PASS) return error(`La contraseña debe tener al menos ${MIN_PASS} caracteres.`);
       if (form.password.value !== form.password2.value) return error('Las contraseñas no coinciden.');
@@ -303,12 +301,7 @@ export async function render(el, { perfil, toast, vigente }) {
       const dueños = Object.fromEntries(Object.entries(dueñoDe()).map(([k, v]) => [k, v.id]));
       if (editando) {
         await actualizarPerfil(editando.id, { ...datos, activo: form.activo.checked });
-        if (datos.rol === 'supervisor') {
-          await guardarUsrs(editando.id, usrsForm, {
-            actuales: editando.rol === 'supervisor' ? editando.usrs : [],
-            dueños, reasignar: usrsForm,
-          });
-        }
+        await guardarUsrs(editando.id, usrsForm, { actuales: editando.usrs, dueños, reasignar: usrsForm });
         toast('Usuario actualizado.');
       } else {
         // Los USR que hoy son de otra persona (ya confirmados) se pasan al nuevo usuario

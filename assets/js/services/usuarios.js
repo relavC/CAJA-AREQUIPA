@@ -92,8 +92,8 @@ export const crearUsuario = ({ dni, password, nombre, rol, zona, ve_todas_zonas,
     rol,
     zona: ['jefe', 'supervisor'].includes(rol) ? zona : null,
     ve_todas_zonas: rol === 'jefe' ? !!ve_todas_zonas : false,
-    usrs: rol === 'supervisor' ? usrs.map(normalizarUsr) : [],
-    reasignar: rol === 'supervisor' ? reasignar.map(normalizarUsr) : [],
+    usrs: usrs.map(normalizarUsr),
+    reasignar: reasignar.map(normalizarUsr),
   });
 
 export const cambiarPassword = (id, password) => funcionUsuarios({ accion: 'password', id, password });

@@ -86,10 +86,9 @@ Deno.serve(async (req) => {
       if (conZona && !zona) return responder({ error: 'Selecciona la zona.' }, 400);
       if (password.length < MIN_PASS) return responder({ error: `La contraseña debe tener al menos ${MIN_PASS} caracteres.` }, 400);
 
-      // USR del otro sistema: obligatorio (al menos 1) para supervisores
-      const usrs: string[] = rol === 'supervisor'
-        ? [...new Set((Array.isArray(body.usrs) ? body.usrs : []).map((u: unknown) => String(u ?? '').replace(/\s+/g, '').toUpperCase()))]
-        : [];
+      // USR del otro sistema: todos los roles pueden tenerlos; obligatorio (al menos 1) para supervisores
+      const usrs: string[] = [...new Set((Array.isArray(body.usrs) ? body.usrs : [])
+        .map((u: unknown) => String(u ?? '').replace(/\s+/g, '').toUpperCase()))];
       if (rol === 'supervisor' && !usrs.length) return responder({ error: 'El supervisor debe tener al menos un USR.' }, 400);
       const malo = usrs.find((u) => !/^[A-Z0-9_.-]{3,30}$/.test(u));
       if (malo) return responder({ error: `USR no válido: ${malo}. Usa letras, números, _ . - (3 a 30 caracteres).` }, 400);
