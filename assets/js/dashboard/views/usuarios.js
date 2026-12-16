@@ -14,6 +14,7 @@
    ========================================================= */
 import { $, $$ } from '../../utils/helpers.js';
 import { esc, vacio } from '../ui.js';
+import { ordenar, alternarOrden, thOrden } from '../../utils/orden.js';
 import { ROLES } from '../../services/auth.js';
 import { listarPerfiles, crearUsuario, actualizarPerfil, cambiarPassword, eliminarUsuario, guardarUsrs, guardarZonasJefe, normalizarUsr, FORMATO_USR } from '../../services/usuarios.js';
 import { fecha } from '../../services/prospecciones.js';
@@ -160,15 +161,28 @@ export async function render(el, { perfil, toast, vigente }) {
   const dueñoDe = () => Object.fromEntries(usuarios.flatMap((u) => u.usrs.map((x) => [x, u])));
 
   /* ---------- Tabla ---------- */
+  const orden = { clave: 'nombre', dir: 'asc' };
+  const valorOrden = (u, clave) => {
+    switch (clave) {
+      case 'usr': return u.usrs[0] || null;
+      case 'rol': return ROLES[u.rol];
+      case 'zona': return u.zonas.join(', ') || null;
+      case 'estado': return u.activo ? 'Activo' : 'Inactivo';
+      case 'creado_en': return u.creado_en ? new Date(u.creado_en).getTime() : null;
+      default: return u[clave];
+    }
+  };
+
   function pintar() {
     const t = f.texto.toLowerCase();
-    const lista = usuarios.filter((u) =>
+    const lista = ordenar(usuarios.filter((u) =>
       (!f.rol || u.rol === f.rol) &&
       (!f.estado
         || (f.estado === 'activos' && u.activo)
         || (f.estado === 'inactivos' && !u.activo)
         || (f.estado === 'sinusr' && u.rol === 'supervisor' && !u.usrs.length)) &&
-      (!t || u.dni.includes(t) || u.nombre.toLowerCase().includes(t) || u.usrs.some((x) => x.toLowerCase().includes(t))));
+      (!t || u.dni.includes(t) || u.nombre.toLowerCase().includes(t) || u.usrs.some((x) => x.toLowerCase().includes(t)))),
+    orden, valorOrden);
     if (!lista.length) {
       tabla.innerHTML = vacio('ri-user-search-line', 'Sin usuarios', 'Ningún usuario coincide con los filtros.');
       return;
@@ -176,7 +190,8 @@ export async function render(el, { perfil, toast, vigente }) {
     tabla.innerHTML = `
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>DNI</th><th>Nombre</th><th>USR</th><th>Rol</th><th>Zona</th><th>Estado</th><th>Creado</th><th class="actions-col">Acciones</th></tr></thead>
+          <thead><tr>${thOrden('dni', 'DNI', orden)}${thOrden('nombre', 'Nombre', orden)}${thOrden('usr', 'USR', orden)}${thOrden('rol', 'Rol', orden)}
+            ${thOrden('zona', 'Zona', orden)}${thOrden('estado', 'Estado', orden)}${thOrden('creado_en', 'Creado', orden)}<th class="actions-col">Acciones</th></tr></thead>
           <tbody>${lista.map((u) => `
             <tr>
               <td class="nowrap"><b>${esc(u.dni)}</b></td>
@@ -204,6 +219,8 @@ export async function render(el, { perfil, toast, vigente }) {
 
   $$('[data-f]', el).forEach((c) => c.addEventListener('input', () => { f[c.dataset.f] = c.value; pintar(); }));
   tabla.addEventListener('click', (e) => {
+    const th = e.target.closest('[data-orden]');
+    if (th) { alternarOrden(orden, th.dataset.orden, th.dataset.orden === 'creado_en' ? 'desc' : 'asc'); pintar(); return; }
     const ed = e.target.closest('[data-editar]');
     if (ed) return abrir(usuarios.find((u) => u.id === ed.dataset.editar));
     const ps = e.target.closest('[data-pass]');

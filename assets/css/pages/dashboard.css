@@ -656,3 +656,16 @@
 .zona-check input { width: 16px; height: 16px; accent-color: var(--color-primary); }
 .zona-check small { margin-left: auto; color: #8a6100; font-size: 0.68rem; }
 .zona-check--otro { background: #fffbeb; }
+
+/* ---------- Ordenar tablas (clic en el título) ---------- */
+.th-orden button {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  border: none; background: none; padding: 0; margin: 0; cursor: pointer;
+  font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; white-space: nowrap;
+}
+.th-orden button:hover { color: var(--color-primary); }
+.th-orden.num button { margin-left: auto; }
+.th-orden .orden-ico { font-size: 0.7rem; opacity: 0.35; }
+.th-orden.is-activo { color: var(--color-primary); }
+.th-orden.is-activo .orden-ico { opacity: 1; }
+.resumen-mes { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; padding: 0.65rem 1rem; font-size: var(--fs-sm); background: var(--color-primary-soft); color: var(--color-primary-dark); border-bottom: 1px solid var(--color-border); }

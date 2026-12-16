@@ -15,6 +15,7 @@ import * as store from '../../services/prospecciones.js';
 import { leerExcel } from '../../services/excel.js';
 import { listarZonas } from '../../services/zonas.js';
 import { puede } from '../../services/auth.js';
+import { ordenar, alternarOrden, thOrden } from '../../utils/orden.js';
 
 const POR_PAGINA = 20;
 
@@ -66,7 +67,11 @@ export async function render(el, { perfil, toast, vigente }) {
   const cargas = esAdmin ? await store.ultimasCargas(1) : [];
   if (!vigente()) return;
 
-  const f = { texto: '', zona: '', supervisor: '', respuesta: '', estado: '', ver: '', pagina: 1 };
+  // Mes: por defecto el actual; "según" registro, desembolso o ambos (un crédito registrado el 21/11
+  // y desembolsado el 02/12 aparece en diciembre con "Registro o desembolso" o "Fecha de desembolso").
+  const f = { texto: '', zona: '', supervisor: '', respuesta: '', estado: '', ver: '', pagina: 1,
+    mes: store.mesDe(new Date().toISOString()), segun: 'ambos' };
+  const orden = { clave: 'registrado_en', dir: 'desc' };
 
   el.innerHTML = `
     <section class="panel">
@@ -85,6 +90,14 @@ export async function render(el, { perfil, toast, vigente }) {
       ${esAdmin ? `<div class="carga-ultima" data-ultima-carga>${textoUltimaCarga(cargas[0])}</div>` : ''}
       <div class="panel__body">
         <div class="toolbar">
+          <label class="control"><span>Mes</span>
+            <input type="month" data-f="mes" value="${f.mes}" title="Déjalo vacío para ver todos los meses" /></label>
+          <label class="control"><span>Mes según</span>
+            <select data-f="segun">
+              <option value="ambos">Registro o desembolso</option>
+              <option value="desembolso">Fecha de desembolso</option>
+              <option value="registro">Fecha de registro</option>
+            </select></label>
           <label class="control grow"><span>Buscar</span>
             <input type="search" data-f="texto" placeholder="Documento, cliente, USR, teléfono, analista..." /></label>
           ${conZona ? `<label class="control"><span>Zona</span>
@@ -197,23 +210,59 @@ export async function render(el, { perfil, toast, vigente }) {
   }
 
   /* ---------- Tabla ---------- */
-  function filtrar() {
+  const enMes = (r) => {
+    if (!f.mes) return true;
+    const reg = store.mesDe(r.registrado_en) === f.mes;
+    const des = !!r.fecha_desembolso && store.mesDe(r.fecha_desembolso) === f.mes;
+    return f.segun === 'registro' ? reg : f.segun === 'desembolso' ? des : reg || des;
+  };
+
+  /** Valor de cada columna para ordenar */
+  const valorOrden = (r, clave) => {
+    switch (clave) {
+      case 'registrado_en': case 'fecha_desembolso': return r[clave] ? new Date(r[clave]).getTime() : null;
+      case 'monto_evaluado': case 'monto_desembolsado': return r[clave] == null ? null : Number(r[clave]);
+      case 'estado_credito': return store.nombreEstado(r.estado_credito);
+      case 'cliente': return r.nombre_cliente;
+      default: return r[clave];
+    }
+  };
+
+  function filtrar({ sinVer = false } = {}) {
     const t = f.texto.toLowerCase();
     return datos.filter((r) =>
+      enMes(r) &&
       (!f.zona || r.zona === f.zona) &&
       (!f.supervisor || r.supervisor === f.supervisor) &&
       (!f.respuesta || (f.respuesta === '__vacia' ? !r.ultima_respuesta : r.ultima_respuesta === f.respuesta)) &&
       (!f.estado || r.estado_credito === f.estado) &&
-      (!f.ver || (f.ver === 'cambios' ? r.cambio_pendiente : !r.dueno_id)) &&
+      (sinVer || !f.ver || (f.ver === 'cambios' ? r.cambio_pendiente : !r.dueno_id)) &&
       (!t || [r.doc_cliente, r.nombre_cliente, r.usr, r.telefono, r.analista, r.agencia, r.comentario, r.supervisor]
         .some((v) => String(v ?? '').toLowerCase().includes(t))));
   }
 
+  function resumenMes(base) {
+    const reg = base.filter((r) => !f.mes || store.mesDe(r.registrado_en) === f.mes).length;
+    const des = base.filter((r) => r.fecha_desembolso && Number(r.monto_desembolsado) > 0
+      && (!f.mes || store.mesDe(r.fecha_desembolso) === f.mes));
+    const monto = des.reduce((a, r) => a + Number(r.monto_desembolsado), 0);
+    const [a, m] = (f.mes || '').split('-').map(Number);
+    const titulo = f.mes
+      ? new Date(a, m - 1, 1).toLocaleDateString('es-PE', { month: 'long', year: 'numeric' }).replace(/^\w/, (c) => c.toUpperCase())
+      : 'Todos los meses';
+    const partes = [
+      f.segun !== 'desembolso' ? `${reg} registrado(s)` : '',
+      f.segun !== 'registro' || !f.mes ? `${des.length} desembolsado(s) por <b>${soles(monto)}</b>` : '',
+    ].filter(Boolean).join(' · ');
+    return `<div class="resumen-mes"><i class="ri-calendar-2-line"></i> <b>${esc(titulo)}:</b> ${partes}</div>`;
+  }
+
   function pintar() {
-    const lista = filtrar();
+    const lista = ordenar(filtrar(), orden, valorOrden);
+    const base = filtrar({ sinVer: true });
     if (!lista.length) {
       tabla.innerHTML = datos.length
-        ? vacio('ri-search-line', 'Sin resultados', 'Ningún registro coincide con los filtros.')
+        ? resumenMes(base) + vacio('ri-search-line', 'Sin resultados', f.mes ? 'No hay registros con estos filtros en el mes elegido. Prueba otro mes o deja el mes vacío.' : 'Ningún registro coincide con los filtros.')
         : vacio('ri-inbox-line', 'Aún no hay prospecciones', esAdmin ? 'Usa "Cargar Excel" para subir la data del día.'
           : 'Cuando el administrador cargue la data, aquí verás las prospecciones de tus USR.');
       return;
@@ -222,19 +271,22 @@ export async function render(el, { perfil, toast, vigente }) {
     f.pagina = Math.min(f.pagina, paginas);
     const desde = (f.pagina - 1) * POR_PAGINA;
     const pagina = lista.slice(desde, desde + POR_PAGINA);
-    const cambios = datos.filter((r) => r.cambio_pendiente).length;
+    const cambios = base.filter((r) => r.cambio_pendiente).length;
 
     tabla.innerHTML = `
+      ${resumenMes(base)}
       ${cambios && f.ver !== 'cambios' ? `<div class="aviso-cambios">🔔 <b>${cambios}</b> registro(s) con cambios del sistema.
         <button type="button" class="btn btn--ghost btn--xs" data-ver-cambios>Ver solo esos</button></div>` : ''}
       <div class="table-wrap">
         <table class="table table--registros">
           <thead><tr>
-            <th>Status</th><th>Fecha registro</th><th>USR</th>${conSupervisor ? '<th>Supervisor</th>' : ''}
-            <th>Cliente</th><th>Teléfono</th><th class="num">Monto evaluado</th>
-            <th>Última respuesta (sistema)</th><th>Status crédito (SDV)</th>
-            <th>Fecha desembolso</th><th class="num">Monto desembolsado</th><th>Producto</th><th>Agencia</th>
-            <th>Analista</th><th>Comentario</th><th class="actions-col">Acciones</th>
+            <th>Status</th>${thOrden('registrado_en', 'Fecha registro', orden)}${thOrden('usr', 'USR', orden)}
+            ${conSupervisor ? thOrden('supervisor', 'Supervisor', orden) : ''}
+            ${thOrden('cliente', 'Cliente', orden)}${thOrden('telefono', 'Teléfono', orden)}${thOrden('monto_evaluado', 'Monto evaluado', orden, 'num')}
+            ${thOrden('ultima_respuesta', 'Última respuesta (sistema)', orden)}${thOrden('estado_credito', 'Status crédito (SDV)', orden)}
+            ${thOrden('fecha_desembolso', 'Fecha desembolso', orden)}${thOrden('monto_desembolsado', 'Monto desembolsado', orden, 'num')}
+            ${thOrden('producto', 'Producto', orden)}${thOrden('agencia', 'Agencia', orden)}
+            ${thOrden('analista', 'Analista', orden)}${thOrden('comentario', 'Comentario', orden)}<th class="actions-col">Acciones</th>
           </tr></thead>
           <tbody>
             ${pagina.map((r) => `
@@ -280,6 +332,13 @@ export async function render(el, { perfil, toast, vigente }) {
   }));
 
   tabla.addEventListener('click', (e) => {
+    const th = e.target.closest('[data-orden]');
+    if (th) {
+      const clave = th.dataset.orden;
+      const numerica = ['registrado_en', 'fecha_desembolso', 'monto_evaluado', 'monto_desembolsado'].includes(clave);
+      alternarOrden(orden, clave, numerica ? 'desc' : 'asc');   // fechas y montos: primero los más recientes / mayores
+      f.pagina = 1; pintar(); return;
+    }
     const pag = e.target.closest('[data-pag]');
     if (pag) { f.pagina += Number(pag.dataset.pag); pintar(); return; }
     if (e.target.closest('[data-ver-cambios]')) {
@@ -297,7 +356,7 @@ export async function render(el, { perfil, toast, vigente }) {
 
   /* ---------- CSV ---------- */
   $('[data-csv]', el).addEventListener('click', () => {
-    const lista = filtrar();
+    const lista = ordenar(filtrar(), orden, valorOrden);
     if (!lista.length) return toast('No hay registros para descargar.', 'bad');
     store.descargarCSV(lista);
   });

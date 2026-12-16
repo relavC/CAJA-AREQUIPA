@@ -6,6 +6,7 @@
    ========================================================= */
 import { $, $$ } from '../../utils/helpers.js';
 import { esc, vacio } from '../ui.js';
+import { ordenar, alternarOrden, thOrden } from '../../utils/orden.js';
 import { listarZonas, crearZona, eliminarZona, usuariosPorZona, normalizarZona } from '../../services/zonas.js';
 import { listarJefeZonas, listarPerfiles } from '../../services/usuarios.js';
 
@@ -51,6 +52,10 @@ export async function render(el, { toast, vigente }) {
   const form = $('[data-form-zona]', el);
   const dlg = $('[data-modal-eliminar]', el);
 
+  const orden = { clave: 'orden', dir: 'asc' };   // orden original de las zonas
+  const valorOrden = (z, clave) => (clave === 'orden' ? zonas.indexOf(z)
+    : clave === 'zona' ? z : clave === 'jefe' ? (jefeDe[z] || null) : (uso[z] || 0));
+
   function pintar() {
     if (!zonas.length) {
       tabla.innerHTML = vacio('ri-map-pin-line', 'No hay zonas', 'Agrega la primera zona arriba.');
@@ -59,10 +64,11 @@ export async function render(el, { toast, vigente }) {
     tabla.innerHTML = `
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>#</th><th>Zona</th><th>Jefe zonal</th><th class="num">Supervisores</th><th class="actions-col">Acciones</th></tr></thead>
-          <tbody>${zonas.map((z, i) => `
+          <thead><tr>${thOrden('orden', '#', orden)}${thOrden('zona', 'Zona', orden)}${thOrden('jefe', 'Jefe zonal', orden)}
+            ${thOrden('supervisores', 'Supervisores', orden, 'num')}<th class="actions-col">Acciones</th></tr></thead>
+          <tbody>${ordenar(zonas, orden, valorOrden).map((z) => `
             <tr>
-              <td class="muted">${i + 1}</td>
+              <td class="muted">${zonas.indexOf(z) + 1}</td>
               <td><b>${esc(z)}</b></td>
               <td>${jefeDe[z] ? esc(jefeDe[z]) : '<span class="tag tag--warn">Sin jefe</span>'}</td>
               <td class="num">${uso[z] || 0}</td>
@@ -108,6 +114,8 @@ export async function render(el, { toast, vigente }) {
 
   /* ---------- Eliminar ---------- */
   tabla.addEventListener('click', (e) => {
+    const th = e.target.closest('[data-orden]');
+    if (th) { alternarOrden(orden, th.dataset.orden, th.dataset.orden === 'supervisores' ? 'desc' : 'asc'); pintar(); return; }
     const b = e.target.closest('[data-eliminar]');
     if (!b) return;
     borrando = b.dataset.eliminar;

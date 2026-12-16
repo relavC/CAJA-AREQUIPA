@@ -7,6 +7,7 @@
    ========================================================= */
 import { $, $$ } from '../../utils/helpers.js';
 import { esc, soles, pct, barra, vacio } from '../ui.js';
+import { ordenar, alternarOrden, thOrden } from '../../utils/orden.js';
 import * as store from '../../services/prospecciones.js';
 import { listarPerfiles, listarMetas, guardarMeta } from '../../services/usuarios.js';
 import { listarZonas } from '../../services/zonas.js';
@@ -27,6 +28,17 @@ export async function render(el, { perfil, toast, vigente }) {
   let mes = mesActual();
   let zona = '';
   let metas = {};
+  let pendientes = {};   // metas escritas y aún no guardadas (se conservan al ordenar)
+  const orden = { clave: 'nombre', dir: 'asc' };
+  const valorOrden = (p, clave) => {
+    switch (clave) {
+      case 'zona': return p.zonas.join(', ') || null;
+      case 'meta': return metas[p.id] || null;
+      case 'desembolsado': return desembolsado(p);
+      case 'avance': return metas[p.id] ? desembolsado(p) / metas[p.id] : null;
+      default: return p[clave];
+    }
+  };
 
   /** Desembolsado del mes (data del sistema): supervisor → registros de sus USR · jefe → sus zonas */
   function desembolsado(p) {
@@ -48,7 +60,7 @@ export async function render(el, { perfil, toast, vigente }) {
           : esc(p.zona || '—')}</td>
         <td>${editable
           ? `<div class="input-prefix input-prefix--sm"><span>S/</span><input type="number" min="0" step="0.01" inputmode="decimal"
-               value="${meta || ''}" placeholder="Sin meta" data-meta="${esc(p.id)}" data-original="${meta || ''}" /></div>`
+               value="${p.id in pendientes ? esc(pendientes[p.id]) : (meta || '')}" placeholder="Sin meta" data-meta="${esc(p.id)}" data-original="${meta || ''}" /></div>`
           : `<span class="muted">${meta ? soles(meta) : 'Sin meta'}</span>`}</td>
         <td class="num">${soles(avance)}</td>
         <td><div class="cell-progress"><b>${meta ? pct(avance / meta) : '—'}</b>${barra(meta ? avance / meta : 0)}</div></td>
@@ -62,8 +74,9 @@ export async function render(el, { perfil, toast, vigente }) {
         ${lista.length ? `
           <div class="table-wrap">
             <table class="table table--metas">
-              <thead><tr><th>Nombre</th><th>Zona</th><th>Meta del mes</th><th class="num">Desembolsado</th><th>Avance</th></tr></thead>
-              <tbody>${lista.map(fila).join('')}</tbody>
+              <thead><tr>${thOrden('nombre', 'Nombre', orden)}${thOrden('zona', 'Zona', orden)}${thOrden('meta', 'Meta del mes', orden)}
+                ${thOrden('desembolsado', 'Desembolsado', orden, 'num')}${thOrden('avance', 'Avance', orden)}</tr></thead>
+              <tbody>${ordenar(lista, orden, valorOrden).map(fila).join('')}</tbody>
             </table>
           </div>` : vacio('ri-user-line', 'No hay usuarios activos', 'El admin los crea en Usuarios.')}
       </div>
@@ -71,7 +84,13 @@ export async function render(el, { perfil, toast, vigente }) {
 
   async function pintar() {
     metas = await listarMetas(mes);
+    pendientes = {};
     if (!vigente()) return;
+    dibujar();
+  }
+
+  /** Dibuja sin volver a pedir las metas (para ordenar sin perder lo escrito) */
+  function dibujar() {
     const supsVisibles = supervisores.filter((p) => !zona || p.zona === zona);
     const jefesVisibles = jefes.filter((p) => !zona || p.zonas.includes(zona));
 
@@ -95,8 +114,14 @@ export async function render(el, { perfil, toast, vigente }) {
       ${tabla('Supervisores', 'ri-team-line', supsVisibles, 'El avance es el desembolsado de las prospecciones de los USR de cada supervisor.')}`;
 
     $('[data-mes]', el).addEventListener('change', (e) => { if (e.target.value) { mes = e.target.value; pintar(); } });
-    $('[data-zona]', el)?.addEventListener('change', (e) => { zona = e.target.value; pintar(); });
+    $('[data-zona]', el)?.addEventListener('change', (e) => { zona = e.target.value; dibujar(); });
     $('[data-metas-form]', el).addEventListener('submit', guardar);
+    $$('[data-meta]', el).forEach((i) => i.addEventListener('input', () => { pendientes[i.dataset.meta] = i.value; }));
+    $$('[data-orden]', el).forEach((b) => b.addEventListener('click', () => {
+      const clave = b.dataset.orden;
+      alternarOrden(orden, clave, ['meta', 'desembolsado', 'avance'].includes(clave) ? 'desc' : 'asc');
+      dibujar();
+    }));
   }
 
   async function guardar(e) {
