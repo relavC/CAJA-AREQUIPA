@@ -285,7 +285,7 @@ export async function render(el, { perfil, toast, vigente }) {
             ${thOrden('cliente', 'Cliente', orden)}${thOrden('telefono', 'Teléfono', orden)}${thOrden('monto_evaluado', 'Monto evaluado', orden, 'num')}
             ${thOrden('ultima_respuesta', 'Última respuesta (sistema)', orden)}${thOrden('estado_credito', 'Status crédito (SDV)', orden)}
             ${thOrden('fecha_desembolso', 'Fecha desembolso', orden)}${thOrden('monto_desembolsado', 'Monto desembolsado', orden, 'num')}
-            ${thOrden('producto', 'Producto', orden)}${thOrden('agencia', 'Agencia', orden)}
+            ${thOrden('agencia', 'Agencia', orden)}
             ${thOrden('analista', 'Analista', orden)}${thOrden('comentario', 'Comentario', orden)}<th class="actions-col">Acciones</th>
           </tr></thead>
           <tbody>
@@ -302,7 +302,6 @@ export async function render(el, { perfil, toast, vigente }) {
                 <td class="nowrap">${celdaEstado(r, editable)}</td>
                 <td class="nowrap">${texto(store.fecha(r.fecha_desembolso))}</td>
                 <td class="num">${soles(r.monto_desembolsado)}</td>
-                <td>${texto(r.producto)}</td>
                 <td>${texto(r.agencia)}</td>
                 <td class="nowrap" data-celda-analista>${texto(r.analista)}</td>
                 <td class="cell-comment" data-celda-comentario>${texto(r.comentario)}</td>
