@@ -279,9 +279,9 @@ export async function render(el, { perfil, toast, vigente }) {
             ${thOrden('usr', 'USUREG', orden)}${thOrden('registrado_en', 'FECREG', orden)}${thOrden('doc_cliente', 'DNI', orden)}
             ${thOrden('nombre_cliente', 'NOMCLI', orden)}${thOrden('telefono', 'TELCLI', orden)}${thOrden('ultima_respuesta', 'ULTRES', orden)}
             ${thOrden('fecha_ultima_respuesta', 'FEULRE', orden)}${thOrden('monto_evaluado', 'MONEVA', orden, 'num')}
-            ${thOrden('actividad', 'ACTECO', orden)}${thOrden('tipo_cliente_desembolso', 'TICLDE', orden)}
+            ${thOrden('actividad', 'ACTECO', orden)}
             ${thOrden('fecha_desembolso', 'FECDES', orden)}${thOrden('monto_desembolsado', 'MONDES', orden, 'num')}
-            ${thOrden('producto', 'PRODUC', orden)}${thOrden('region', 'REGASI', orden)}${thOrden('agencia', 'AGEASI', orden)}
+            ${thOrden('region', 'REGASI', orden)}${thOrden('agencia', 'AGEASI', orden)}
             ${thOrden('estado_credito', 'Status crédito (SDV)', orden, 'col-sdv')}${thOrden('analista', 'Analista', orden, 'col-sdv')}
             ${thOrden('comentario', 'Comentario', orden, 'col-sdv')}<th class="actions-col">Acciones</th>
           </tr></thead>
@@ -298,10 +298,8 @@ export async function render(el, { perfil, toast, vigente }) {
                 <td class="nowrap">${texto(store.fecha(r.fecha_ultima_respuesta))}</td>
                 <td class="num">${soles(r.monto_evaluado)}</td>
                 <td class="cell-actividad">${texto(r.actividad)}</td>
-                <td class="nowrap">${texto(r.tipo_cliente_desembolso)}</td>
                 <td class="nowrap">${texto(store.fecha(r.fecha_desembolso))}</td>
                 <td class="num">${soles(r.monto_desembolsado)}</td>
-                <td class="nowrap">${texto(r.producto)}</td>
                 <td class="nowrap">${texto(r.region)}</td>
                 <td class="nowrap">${texto(r.agencia)}</td>
                 <td class="nowrap col-sdv">${celdaEstado(r, editable)}</td>
@@ -368,34 +366,45 @@ export async function render(el, { perfil, toast, vigente }) {
   function abrirDetalle(r) {
     if (!r) return;
     const filaDet = (n, v) => `<div><dt>${n}</dt><dd>${v}</dd></div>`;
+    const hora = (v) => (v ? store.fechaHora(new Date(v)).slice(11, 19) : '');
+    const soloDia = (v) => (v ? store.fecha(v).slice(0, 10) : '');
+    const col = (codigo, nombre, valor) => `<div><dt>${codigo} <small>${nombre}</small></dt><dd>${valor}</dd></div>`;
     $('[data-detalle-cuerpo]', el).innerHTML = `
-      <h4 class="detalle__titulo">Cliente</h4>
+      <h4 class="detalle__titulo">Datos del Excel</h4>
       <dl class="detalle">
-        ${filaDet('Documento', docCliente(r))}${filaDet('Nombre', texto(r.nombre_cliente))}
-        ${filaDet('Teléfono', texto(r.telefono))}${filaDet('Tipo de cliente', texto(r.tipo_cliente))}
-        ${filaDet('Actividad económica', texto(r.actividad))}
+        ${col('USUREG', 'Usuario que registró', `<span class="usr-chip">${esc(r.usr)}</span>`)}
+        ${col('FECREG', 'Fecha de registro', texto(soloDia(r.registrado_en)))}
+        ${col('HORREG', 'Hora de registro', texto(hora(r.registrado_en)))}
+        ${col('DNI', 'Documento del cliente', docCliente(r))}
+        ${col('NOMCLI', 'Nombre del cliente', texto(r.nombre_cliente))}
+        ${col('TELCLI', 'Teléfono', texto(r.telefono))}
+        ${col('TIPCLI', 'Tipo de cliente', texto(r.tipo_cliente))}
+        ${col('USUACT', 'Usuario actual', texto(r.usuario_actual))}
+        ${col('ULTRES', 'Última respuesta', celdaRespuesta(r))}
+        ${r.respuesta_anterior ? col('ULTRES anterior', 'Antes del último cambio', texto(r.respuesta_anterior)) : ''}
+        ${col('FEULRE', 'Fecha última respuesta', texto(store.fecha(r.fecha_ultima_respuesta)))}
+        ${col('OBSERV', 'Observación', texto(r.observacion))}
+        ${col('MONEVA', 'Monto evaluado', soles(r.monto_evaluado))}
+        ${col('ACTECO', 'Actividad económica', texto(r.actividad))}
+        ${col('TICLDE', 'Tipo de cliente (desembolso)', texto(r.tipo_cliente_desembolso))}
+        ${col('FECDES', 'Fecha de desembolso', texto(store.fecha(r.fecha_desembolso)))}
+        ${col('MONDES', 'Monto desembolsado', soles(r.monto_desembolsado))}
+        ${col('PRODUC', 'Producto', texto(r.producto))}
+        ${col('REGASI', 'Región asignada', texto(r.region))}
+        ${col('AGEASI', 'Agencia asignada', texto(r.agencia))}
+        ${col('USUMOD', 'Usuario que modificó', texto(r.usuario_mod))}
+        ${col('FECMOD', 'Fecha de modificación', texto(soloDia(r.modificado_sistema)))}
+        ${col('HORMOD', 'Hora de modificación', texto(hora(r.modificado_sistema)))}
       </dl>
-      <h4 class="detalle__titulo">Registro</h4>
+      <h4 class="detalle__titulo">Asignación</h4>
       <dl class="detalle">
-        ${filaDet('Fecha registro', esc(store.fecha(r.registrado_en)))}${filaDet('USR', esc(r.usr))}
-        ${filaDet('Supervisor', r.dueno_id ? esc(r.supervisor) : '<span class="tag tag--bad">USR no encontrado</span>')}
-        ${filaDet('Zona', texto(r.zona))}${filaDet('Región (sistema)', texto(r.region))}${filaDet('Agencia', texto(r.agencia))}
+        ${col('Supervisor', 'Dueño del USR', r.dueno_id ? esc(r.supervisor) : '<span class="tag tag--bad">USR no encontrado</span>')}
+        ${col('Zona', 'Del supervisor', texto(r.zona))}
       </dl>
-      <h4 class="detalle__titulo">Datos del sistema</h4>
+      <h4 class="detalle__titulo">Seguimiento del supervisor (SDV)</h4>
       <dl class="detalle">
-        ${filaDet('Última respuesta', celdaRespuesta(r))}
-        ${r.respuesta_anterior ? filaDet('Respuesta anterior', texto(r.respuesta_anterior)) : ''}
-        ${filaDet('Fecha última respuesta', texto(store.fecha(r.fecha_ultima_respuesta)))}
-        ${filaDet('Monto evaluado', soles(r.monto_evaluado))}
-        ${filaDet('Fecha desembolso', texto(store.fecha(r.fecha_desembolso)))}${filaDet('Monto desembolsado', soles(r.monto_desembolsado))}
-        ${filaDet('Producto', texto(r.producto))}${filaDet('Tipo cliente (desembolso)', texto(r.tipo_cliente_desembolso))}
-        ${filaDet('Usuario actual', texto(r.usuario_actual))}${filaDet('Observación', texto(r.observacion))}
-        ${filaDet('Modificado en el sistema', texto(store.fecha(r.modificado_sistema)))}
-      </dl>
-      <h4 class="detalle__titulo">Seguimiento del supervisor</h4>
-      <dl class="detalle">
-        ${filaDet('Status crédito', celdaEstado(r, false))}${filaDet('Analista', texto(r.analista))}
-        ${filaDet('Comentario', texto(r.comentario))}${filaDet('Editado', texto(store.fecha(r.editado_en)))}
+        ${col('Status crédito', '', celdaEstado(r, false))}${col('Analista', 'Lo completa el SDV', texto(r.analista))}
+        ${col('Comentario', '', texto(r.comentario))}${col('Editado', '', texto(store.fecha(r.editado_en)))}
       </dl>`;
     dlgDetalle.showModal();
   }

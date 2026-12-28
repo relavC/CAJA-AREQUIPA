@@ -534,11 +534,11 @@ begin
     clave, usr, registrado_en, doc_cliente, tipo_doc_cliente, nombre_cliente, telefono, tipo_cliente,
     usuario_actual, ultima_respuesta, fecha_ultima_respuesta, observacion, monto_evaluado, actividad,
     tipo_cliente_desembolso, fecha_desembolso, monto_desembolsado, producto, region, agencia,
-    usuario_mod, modificado_sistema, analista, carga_id)
+    usuario_mod, modificado_sistema, carga_id)
   select clave, usr, registrado_en, doc_cliente, tipo_doc_cliente, nombre_cliente, telefono, tipo_cliente,
          usuario_actual, ultima_respuesta, fecha_ultima_respuesta, observacion, monto_evaluado, actividad,
          tipo_cliente_desembolso, fecha_desembolso, monto_desembolsado, producto, region, agencia,
-         usuario_mod, modificado_sistema, usuario_actual, v_carga
+         usuario_mod, modificado_sistema, v_carga
   from entrada
   on conflict (clave) do update set
     -- Solo columnas del sistema. Status crédito, analista y comentario NO se tocan.
