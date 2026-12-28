@@ -489,6 +489,7 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23334155' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 .table .estado-select:focus { outline: none; box-shadow: 0 0 0 3px rgba(var(--color-primary-rgb), 0.18); }
+.table .estado-select.estado--VACIO        { background-color: #fff; color: var(--color-text-muted); border: 1px dashed #c4ccd8; }
 .table .estado-select.estado--REFERIDO     { background-color: #e8eff8; color: #0a3e7c; }
 .table .estado-select.estado--PENDIENTE    { background-color: #fef7d6; color: #8a6100; }
 .table .estado-select.estado--DESEMBOLSADO { background-color: #e6f4ea; color: #137333; }

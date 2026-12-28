@@ -349,7 +349,7 @@ create table if not exists public.prospecciones (
   usuario_mod              text,                        -- USUMOD
   modificado_sistema       timestamptz,                 -- FECMOD + HORMOD
   -- Lo que edita el supervisor (la carga NUNCA lo cambia)
-  estado_credito           text not null default 'REFERIDO'
+  estado_credito           text                         -- vacío hasta que el supervisor lo elige
                            check (estado_credito in ('REFERIDO', 'PENDIENTE', 'DESEMBOLSADO', 'PERDIDO', 'PROXIMO')),
   estado_en                timestamptz,
   analista                 text,
@@ -366,6 +366,10 @@ create table if not exists public.prospecciones (
   actualizado_en           timestamptz
 );
 
+-- Instalaciones anteriores: el status ya no tiene valor por defecto (empieza vacío)
+alter table public.prospecciones alter column estado_credito drop not null;
+alter table public.prospecciones alter column estado_credito drop default;
+
 create index if not exists prospecciones_usr_idx        on public.prospecciones (usr);
 create index if not exists prospecciones_registro_idx   on public.prospecciones (registrado_en desc);
 create index if not exists prospecciones_desembolso_idx on public.prospecciones (fecha_desembolso) where fecha_desembolso is not null;
@@ -375,7 +379,7 @@ create index if not exists prospecciones_desembolso_idx on public.prospecciones 
 create or replace function public.prospecciones_editar()
 returns trigger language plpgsql set search_path = public as $$
 declare
-  e text := new.estado_credito;
+  e text := nullif(upper(trim(coalesce(new.estado_credito, ''))), '');
   a text := nullif(trim(coalesce(new.analista, '')), '');
   c text := nullif(trim(coalesce(new.comentario, '')), '');
 begin

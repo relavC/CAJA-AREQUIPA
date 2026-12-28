@@ -8,7 +8,7 @@
    ========================================================= */
 import { supabase } from './supabase.js';
 
-/** Status del crédito que maneja el supervisor (el primero es el valor inicial) */
+/** Status del crédito que maneja el supervisor. Empieza VACÍO hasta que el SDV lo elige. */
 export const ESTADOS_CREDITO = [
   { valor: 'REFERIDO',     nombre: 'Referido' },
   { valor: 'PENDIENTE',    nombre: 'Pendiente' },
@@ -94,6 +94,7 @@ export async function editar(id, cambios) {
   const permitido = {};
   ['estado_credito', 'analista', 'comentario'].forEach((k) => {
     if (k in cambios) permitido[k] = typeof cambios[k] === 'string' ? cambios[k].trim() : cambios[k];
+    if (k === 'estado_credito' && !permitido[k]) permitido[k] = null;   // vacío = sin status
   });
   const filas = ok(await supabase.from('prospecciones').update(permitido).eq('id', id)
     .select('id, estado_credito, estado_en, analista, comentario, editado_en, cambio_pendiente'));

@@ -28,12 +28,16 @@ const docCliente = (r) => `<span class="doc-tipo">${esc(r.tipo_doc_cliente || 'D
 
 const opcionesEstado = (sel) =>
   store.ESTADOS_CREDITO.map((e) => `<option value="${e.valor}"${e.valor === sel ? ' selected' : ''}>${e.nombre}</option>`).join('');
+/** Opción vacía: el status queda en blanco hasta que el SDV lo elige */
+const opcionVacia = (sel) => `<option value=""${sel ? '' : ' selected'}>—</option>`;
 
 /** Status crédito (SDV): desplegable si puede editar, etiqueta si no */
 const celdaEstado = (r, editable) => (editable
-  ? `<select class="estado-select estado--${esc(r.estado_credito)}" data-estado="${esc(r.id)}" aria-label="Status crédito"
-      ${r.estado_en ? `title="Último cambio: ${esc(store.fecha(r.estado_en))}"` : ''}>${opcionesEstado(r.estado_credito)}</select>`
-  : `<span class="estado-tag estado--${esc(r.estado_credito)}">${esc(store.nombreEstado(r.estado_credito))}</span>`);
+  ? `<select class="estado-select estado--${esc(r.estado_credito || 'VACIO')}" data-estado="${esc(r.id)}" aria-label="Status crédito"
+      ${r.estado_en ? `title="Último cambio: ${esc(store.fecha(r.estado_en))}"` : 'title="Sin status: lo elige el supervisor"'}>${opcionVacia(r.estado_credito)}${opcionesEstado(r.estado_credito)}</select>`
+  : r.estado_credito
+    ? `<span class="estado-tag estado--${esc(r.estado_credito)}">${esc(store.nombreEstado(r.estado_credito))}</span>`
+    : '<span class="muted">—</span>');
 
 /** Última respuesta del sistema, con aviso 🔔 si cambió en la última carga */
 const celdaRespuesta = (r) => `
@@ -119,7 +123,7 @@ export async function render(el, { perfil, toast, vigente }) {
           <label class="control"><span>Última respuesta (sistema)</span>
             <select data-f="respuesta" data-filtro-respuesta></select></label>
           <label class="control"><span>Status crédito (SDV)</span>
-            <select data-f="estado"><option value="">Todos</option>${opcionesEstado('')}</select></label>
+            <select data-f="estado"><option value="">Todos</option><option value="__vacio">(Sin status)</option>${opcionesEstado('')}</select></label>
           <label class="control"><span>Mostrar</span>
             <select data-f="ver">
               <option value="">Todos</option>
@@ -156,7 +160,7 @@ export async function render(el, { perfil, toast, vigente }) {
         </header>
         <div class="modal__body">
           <p class="modal__meta" data-editar-meta></p>
-          <label class="control"><span>Status crédito</span><select name="estado_credito">${opcionesEstado('REFERIDO')}</select></label>
+          <label class="control"><span>Status crédito</span><select name="estado_credito">${opcionVacia('')}${opcionesEstado('')}</select></label>
           <label class="control"><span>Analista</span><input name="analista" maxlength="60" autocomplete="off" /></label>
           <label class="control"><span>Comentario</span><textarea name="comentario" rows="4" maxlength="1000"></textarea></label>
           <p class="alert alert--bad" data-error-editar hidden></p>
@@ -239,7 +243,7 @@ export async function render(el, { perfil, toast, vigente }) {
       case 'registrado_en': case 'fecha_desembolso': case 'fecha_ultima_respuesta':
         return r[clave] ? new Date(r[clave]).getTime() : null;
       case 'monto_evaluado': case 'monto_desembolsado': return r[clave] == null ? null : Number(r[clave]);
-      case 'estado_credito': return store.nombreEstado(r.estado_credito);
+      case 'estado_credito': return store.nombreEstado(r.estado_credito) || null;   // vacíos al final
       case 'cliente': return r.nombre_cliente;
       default: return r[clave];
     }
@@ -252,7 +256,7 @@ export async function render(el, { perfil, toast, vigente }) {
       (!f.zona || r.zona === f.zona) &&
       (!f.supervisor || r.supervisor === f.supervisor) &&
       (!f.respuesta || (f.respuesta === '__vacia' ? !r.ultima_respuesta : r.ultima_respuesta === f.respuesta)) &&
-      (!f.estado || r.estado_credito === f.estado) &&
+      (!f.estado || (f.estado === '__vacio' ? !r.estado_credito : r.estado_credito === f.estado)) &&
       (sinVer || !f.ver || (f.ver === 'cambios' ? r.cambio_pendiente : f.ver === 'alerta' ? conAlerta(r) : !r.dueno_id)) &&
       (!t || [r.doc_cliente, r.nombre_cliente, r.usr, r.telefono, r.analista, r.agencia, r.comentario, r.supervisor,
         r.actividad, r.region, r.producto]
@@ -478,7 +482,7 @@ export async function render(el, { perfil, toast, vigente }) {
       try {
         const r = await store.editar(sel.dataset.estado, { estado_credito: sel.value });
         actualizarLocal(r.id, r);
-        toast(`Status crédito: ${store.nombreEstado(r.estado_credito)}.`);
+        toast(r.estado_credito ? `Status crédito: ${store.nombreEstado(r.estado_credito)}.` : 'Status crédito en blanco.');
         pintar();
       } catch (err) {
         toast(err.message, 'bad');
@@ -496,7 +500,7 @@ export async function render(el, { perfil, toast, vigente }) {
       $('[data-error-editar]', el).hidden = true;
       $('[data-editar-meta]', el).innerHTML = `${docCliente(r)} ${texto(r.nombre_cliente)}<br>
         <small>Sistema: ${texto(r.ultima_respuesta)}</small>`;
-      form.estado_credito.value = r.estado_credito;
+      form.estado_credito.value = r.estado_credito || '';
       form.analista.value = r.analista || '';
       form.comentario.value = r.comentario || '';
       dlgEditar.showModal();
