@@ -51,6 +51,7 @@ Todos inician sesión con **DNI + contraseña**. Solo el **Admin** crea usuarios
 - **Registros existentes:** se actualizan solo las columnas del sistema (última respuesta, desembolso, etc.). **Status crédito, Analista y Comentario del supervisor nunca se modifican.**
 - **🔔 cambió:** si en una carga cambia la *Última respuesta (sistema)*, el registro se marca hasta que el supervisor lo revise (cambie status, analista o comentario).
 - **Dueño:** cada registro es de quien tenga su USR (USUREG) hoy. Si nadie lo tiene: *USR no encontrado* (solo admin y gerente). Al asignar el USR en Usuarios, los registros pasan a su dueño.
-- **Analista:** al cargar se llena con USUACT; el supervisor puede corregirlo.
+- **Analista:** el Excel no lo trae; al cargar queda **en blanco** y lo completa el supervisor (SDV).
+- **Tabla:** USUREG, FECREG, DNI, NOMCLI, TELCLI, ULTRES, FEULRE, MONEVA, ACTECO, FECDES, MONDES, REGASI, AGEASI + Status crédito, Analista y Comentario. **Detalle:** todas las columnas del Excel.
 - **Montos de Resumen y Metas:** salen del sistema (FECDES / MONDES).
 - **Jefe zonal:** tiene varias zonas (Usuarios → Editar → casillas). Cada zona tiene un solo jefe. Ve las prospecciones de los supervisores de sus zonas (zona del supervisor dueño del USR).
