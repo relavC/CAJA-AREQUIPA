@@ -40,6 +40,26 @@ const celdaRespuesta = (r) => `
   <span class="resp-sis">${texto(r.ultima_respuesta)}</span>
   ${r.cambio_pendiente ? `<span class="cambio-tag" title="Antes: ${esc(r.respuesta_anterior || 'sin respuesta')} · cambió el ${esc(store.fecha(r.cambio_sistema_en))}">🔔 cambió</span>` : ''}`;
 
+/* ---------- Alerta: C- REFERIDO por más de 24 h sin desembolso ----------
+   Se marca la fila en rojo suave si:
+   · ULTRES (sistema) está en C- REFERIDO,
+   · no tiene FECDES (fecha de desembolso),
+   · el Status crédito (SDV) no es DESEMBOLSADO, y
+   · pasaron 24 horas o más desde FECREG + HORREG.
+   Se recalcula sola cada minuto. */
+const HORAS_ALERTA = 24;
+const esReferido = (r) => /^C\s*-\s*REFERIDO\b/i.test(String(r.ultima_respuesta || '').trim());
+/** El registro puede llegar a tener alerta (falta solo que pase el tiempo) */
+const candidatoAlerta = (r) => esReferido(r) && !r.fecha_desembolso && r.estado_credito !== 'DESEMBOLSADO' && !!r.registrado_en;
+const horasDesde = (iso) => Math.max(0, Date.now() - new Date(iso).getTime()) / 36e5;
+const conAlerta = (r) => candidatoAlerta(r) && horasDesde(r.registrado_en) >= HORAS_ALERTA;
+const textoHoras = (h) => (h < 48 ? `${Math.floor(h)} h` : `${Math.floor(h / 24)} d ${Math.floor(h % 24)} h`);
+const etiquetaAlerta = (iso) => {
+  const h = horasDesde(iso);
+  return h >= HORAS_ALERTA
+    ? `<span class="alerta-tag" title="C- REFERIDO sin desembolso desde hace ${h.toFixed(1)} horas">⏱ ${textoHoras(h)} referido</span>`
+    : '';
+};
 
 const opciones = (lista, sel = '') =>
   lista.map((v) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(v)}</option>`).join('');
@@ -103,11 +123,13 @@ export async function render(el, { perfil, toast, vigente }) {
           <label class="control"><span>Mostrar</span>
             <select data-f="ver">
               <option value="">Todos</option>
+              <option value="alerta">⏱ Referidos +24 h sin desembolso</option>
               <option value="cambios">🔔 Con cambios del sistema</option>
               ${global ? '<option value="sin_dueno">USR no encontrado</option>' : ''}
             </select></label>
         </div>
         <div class="status-legend">
+          <span class="leyenda-alerta"></span><span>= C- REFERIDO hace más de 24 h (desde FECREG) y sin desembolso</span>
           <span class="cambio-tag">🔔 cambió</span><span>= el sistema cambió la última respuesta (ULTRES)</span>
         </div>
       </div>
@@ -231,7 +253,7 @@ export async function render(el, { perfil, toast, vigente }) {
       (!f.supervisor || r.supervisor === f.supervisor) &&
       (!f.respuesta || (f.respuesta === '__vacia' ? !r.ultima_respuesta : r.ultima_respuesta === f.respuesta)) &&
       (!f.estado || r.estado_credito === f.estado) &&
-      (sinVer || !f.ver || (f.ver === 'cambios' ? r.cambio_pendiente : !r.dueno_id)) &&
+      (sinVer || !f.ver || (f.ver === 'cambios' ? r.cambio_pendiente : f.ver === 'alerta' ? conAlerta(r) : !r.dueno_id)) &&
       (!t || [r.doc_cliente, r.nombre_cliente, r.usr, r.telefono, r.analista, r.agencia, r.comentario, r.supervisor,
         r.actividad, r.region, r.producto]
         .some((v) => String(v ?? '').toLowerCase().includes(t))));
@@ -268,9 +290,12 @@ export async function render(el, { perfil, toast, vigente }) {
     const desde = (f.pagina - 1) * POR_PAGINA;
     const pagina = lista.slice(desde, desde + POR_PAGINA);
     const cambios = base.filter((r) => r.cambio_pendiente).length;
+    const alertas = base.filter(conAlerta).length;
 
     tabla.innerHTML = `
       ${resumenMes(base)}
+      ${alertas && f.ver !== 'alerta' ? `<div class="aviso-alerta">⏱ <b>${alertas}</b> crédito(s) en C- REFERIDO hace más de 24 h sin desembolso.
+        <button type="button" class="btn btn--ghost btn--xs" data-ver-alertas>Ver solo esos</button></div>` : ''}
       ${cambios && f.ver !== 'cambios' ? `<div class="aviso-cambios">🔔 <b>${cambios}</b> registro(s) con cambios del sistema.
         <button type="button" class="btn btn--ghost btn--xs" data-ver-cambios>Ver solo esos</button></div>` : ''}
       <div class="table-wrap">
@@ -287,10 +312,12 @@ export async function render(el, { perfil, toast, vigente }) {
           </tr></thead>
           <tbody>
             ${pagina.map((r) => `
-              <tr class="${r.cambio_pendiente ? 'fila-cambio' : ''}">
+              <tr class="${[r.cambio_pendiente ? 'fila-cambio' : '', conAlerta(r) ? 'fila-alerta' : ''].join(' ').trim()}"
+                ${candidatoAlerta(r) ? `data-referido-desde="${esc(r.registrado_en)}"` : ''}>
                 <td class="nowrap"><span class="usr-chip">${esc(r.usr)}</span>
                   ${conSupervisor && !r.dueno_id ? '<small class="usr-sin-dueno">USR no encontrado</small>' : ''}</td>
-                <td class="nowrap">${esc(store.fecha(r.registrado_en))}</td>
+                <td class="nowrap">${esc(store.fecha(r.registrado_en))}
+                  ${candidatoAlerta(r) ? `<span data-alerta-tag>${etiquetaAlerta(r.registrado_en)}</span>` : ''}</td>
                 <td class="nowrap">${docCliente(r)}</td>
                 <td class="cell-nombre">${texto(r.nombre_cliente)}</td>
                 <td class="nowrap">${texto(r.telefono)}</td>
@@ -341,6 +368,11 @@ export async function render(el, { perfil, toast, vigente }) {
     }
     const pag = e.target.closest('[data-pag]');
     if (pag) { f.pagina += Number(pag.dataset.pag); pintar(); return; }
+    if (e.target.closest('[data-ver-alertas]')) {
+      f.ver = 'alerta'; f.pagina = 1;
+      $('[data-f="ver"]', el).value = 'alerta';
+      pintar(); return;
+    }
     if (e.target.closest('[data-ver-cambios]')) {
       f.ver = 'cambios'; f.pagina = 1;
       $('[data-f="ver"]', el).value = 'cambios';
@@ -417,6 +449,23 @@ export async function render(el, { perfil, toast, vigente }) {
 
   llenarFiltros();
   pintar();
+
+  // La alerta de 24 h se recalcula sola cada minuto, sin editar los registros.
+  // Si una fila cruza las 24 h se vuelve a dibujar la tabla (salvo que estén editando en ella).
+  const reloj = setInterval(() => {
+    if (!document.contains(tabla)) return clearInterval(reloj);
+    let cruzo = false;
+    $$('[data-referido-desde]', tabla).forEach((tr) => {
+      const iso = tr.dataset.referidoDesde;
+      const debe = horasDesde(iso) >= HORAS_ALERTA;
+      if (debe !== tr.classList.contains('fila-alerta')) cruzo = true;
+      tr.classList.toggle('fila-alerta', debe);
+      const tag = $('[data-alerta-tag]', tr);
+      if (tag) tag.innerHTML = etiquetaAlerta(iso);
+    });
+    const editando = tabla.contains(document.activeElement) && document.activeElement.matches('select, input, textarea');
+    if (cruzo && !editando && !$$('dialog[open]', el).length) pintar();   // actualiza el aviso con el conteo
+  }, 60_000);
 
   const actualizarLocal = (id, cambios) => { datos = datos.map((r) => (r.id === id ? { ...r, ...cambios } : r)); };
 

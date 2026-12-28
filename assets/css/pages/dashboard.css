@@ -679,3 +679,15 @@
 @media (max-width: 900px) { .table--registros .cell-actividad { white-space: nowrap; max-width: none; } }
 
 .detalle dt small { margin-left: 0.3rem; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--color-text-muted); opacity: 0.85; }
+
+/* Alerta C- REFERIDO +24 h */
+.table--registros tr.fila-alerta td,
+.table--registros tr.fila-alerta td.col-sdv { background: #fdecec; }
+.table--registros tr.fila-alerta td:first-child { box-shadow: inset 4px 0 0 #e5484d; }
+.table--registros tr.fila-alerta:hover td { background: #fbe0e0; }
+.alerta-tag { display: block; width: max-content; margin-top: 0.25rem; padding: 0.1rem 0.45rem; border-radius: 999px;
+  background: #fbd5d5; color: #a4161a; font-size: 0.68rem; font-weight: 700; }
+.aviso-alerta { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; padding: 0.6rem 1rem;
+  background: #fdecec; border-bottom: 1px solid #f5c2c2; font-size: var(--fs-sm); color: #a4161a; }
+.leyenda-alerta { display: inline-block; width: 1.6rem; height: 0.9rem; border-radius: 4px; background: #fdecec;
+  border: 1px solid #f5c2c2; box-shadow: inset 3px 0 0 #e5484d; vertical-align: middle; }
