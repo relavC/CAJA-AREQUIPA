@@ -40,17 +40,6 @@ const celdaRespuesta = (r) => `
   <span class="resp-sis">${texto(r.ultima_respuesta)}</span>
   ${r.cambio_pendiente ? `<span class="cambio-tag" title="Antes: ${esc(r.respuesta_anterior || 'sin respuesta')} · cambió el ${esc(store.fecha(r.cambio_sistema_en))}">🔔 cambió</span>` : ''}`;
 
-/* ---------- Status: horas desde el registro ----------
-   Verde: 0 a menos de 12 h · Amarillo: 12 a menos de 24 h · Rojo: 24 h o más */
-function status(iso) {
-  const ms = iso ? Date.now() - new Date(iso).getTime() : NaN;
-  if (Number.isNaN(ms)) return '<span class="status status--na">—</span>';
-  const horas = Math.max(0, ms) / 36e5;
-  const clase = horas < 12 ? 'ok' : horas < 24 ? 'warn' : 'bad';
-  const txt = horas < 1 ? '< 1 h' : `${Math.floor(horas)} h`;
-  const icono = clase === 'ok' ? 'ri-checkbox-circle-fill' : clase === 'warn' ? 'ri-error-warning-fill' : 'ri-alarm-warning-fill';
-  return `<span class="status status--${clase}" title="Han pasado ${horas.toFixed(1)} horas desde el registro"><i class="${icono}"></i>${txt}</span>`;
-}
 
 const opciones = (lista, sel = '') =>
   lista.map((v) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(v)}</option>`).join('');
@@ -119,11 +108,7 @@ export async function render(el, { perfil, toast, vigente }) {
             </select></label>
         </div>
         <div class="status-legend">
-          <span>Status (horas desde el registro):</span>
-          <span class="status status--ok"><i class="ri-checkbox-circle-fill"></i>0 a 12 h</span>
-          <span class="status status--warn"><i class="ri-error-warning-fill"></i>12 a 24 h</span>
-          <span class="status status--bad"><i class="ri-alarm-warning-fill"></i>Más de 24 h</span>
-          <span class="cambio-tag">🔔 cambió</span><span>= el sistema cambió la última respuesta</span>
+          <span class="cambio-tag">🔔 cambió</span><span>= el sistema cambió la última respuesta (ULTRES)</span>
         </div>
       </div>
       <div class="panel__body panel__body--flush" data-tabla></div>
@@ -229,7 +214,8 @@ export async function render(el, { perfil, toast, vigente }) {
   /** Valor de cada columna para ordenar */
   const valorOrden = (r, clave) => {
     switch (clave) {
-      case 'registrado_en': case 'fecha_desembolso': return r[clave] ? new Date(r[clave]).getTime() : null;
+      case 'registrado_en': case 'fecha_desembolso': case 'fecha_ultima_respuesta':
+        return r[clave] ? new Date(r[clave]).getTime() : null;
       case 'monto_evaluado': case 'monto_desembolsado': return r[clave] == null ? null : Number(r[clave]);
       case 'estado_credito': return store.nombreEstado(r.estado_credito);
       case 'cliente': return r.nombre_cliente;
@@ -246,7 +232,8 @@ export async function render(el, { perfil, toast, vigente }) {
       (!f.respuesta || (f.respuesta === '__vacia' ? !r.ultima_respuesta : r.ultima_respuesta === f.respuesta)) &&
       (!f.estado || r.estado_credito === f.estado) &&
       (sinVer || !f.ver || (f.ver === 'cambios' ? r.cambio_pendiente : !r.dueno_id)) &&
-      (!t || [r.doc_cliente, r.nombre_cliente, r.usr, r.telefono, r.analista, r.agencia, r.comentario, r.supervisor]
+      (!t || [r.doc_cliente, r.nombre_cliente, r.usr, r.telefono, r.analista, r.agencia, r.comentario, r.supervisor,
+        r.actividad, r.region, r.producto]
         .some((v) => String(v ?? '').toLowerCase().includes(t))));
   }
 
@@ -289,31 +276,37 @@ export async function render(el, { perfil, toast, vigente }) {
       <div class="table-wrap">
         <table class="table table--registros">
           <thead><tr>
-            <th>Status</th>${thOrden('registrado_en', 'Fecha registro', orden)}${thOrden('usr', 'USR', orden)}
-            ${conSupervisor ? thOrden('supervisor', 'Supervisor', orden) : ''}
-            ${thOrden('cliente', 'Cliente', orden)}${thOrden('telefono', 'Teléfono', orden)}${thOrden('monto_evaluado', 'Monto evaluado', orden, 'num')}
-            ${thOrden('ultima_respuesta', 'Última respuesta (sistema)', orden)}${thOrden('estado_credito', 'Status crédito (SDV)', orden)}
-            ${thOrden('fecha_desembolso', 'Fecha desembolso', orden)}${thOrden('monto_desembolsado', 'Monto desembolsado', orden, 'num')}
-            ${thOrden('agencia', 'Agencia', orden)}
-            ${thOrden('analista', 'Analista', orden)}${thOrden('comentario', 'Comentario', orden)}<th class="actions-col">Acciones</th>
+            ${thOrden('usr', 'USUREG', orden)}${thOrden('registrado_en', 'FECREG', orden)}${thOrden('doc_cliente', 'DNI', orden)}
+            ${thOrden('nombre_cliente', 'NOMCLI', orden)}${thOrden('telefono', 'TELCLI', orden)}${thOrden('ultima_respuesta', 'ULTRES', orden)}
+            ${thOrden('fecha_ultima_respuesta', 'FEULRE', orden)}${thOrden('monto_evaluado', 'MONEVA', orden, 'num')}
+            ${thOrden('actividad', 'ACTECO', orden)}${thOrden('tipo_cliente_desembolso', 'TICLDE', orden)}
+            ${thOrden('fecha_desembolso', 'FECDES', orden)}${thOrden('monto_desembolsado', 'MONDES', orden, 'num')}
+            ${thOrden('producto', 'PRODUC', orden)}${thOrden('region', 'REGASI', orden)}${thOrden('agencia', 'AGEASI', orden)}
+            ${thOrden('estado_credito', 'Status crédito (SDV)', orden, 'col-sdv')}${thOrden('analista', 'Analista', orden, 'col-sdv')}
+            ${thOrden('comentario', 'Comentario', orden, 'col-sdv')}<th class="actions-col">Acciones</th>
           </tr></thead>
           <tbody>
             ${pagina.map((r) => `
               <tr class="${r.cambio_pendiente ? 'fila-cambio' : ''}">
-                <td class="nowrap" data-status="${esc(r.registrado_en)}">${status(r.registrado_en)}</td>
+                <td class="nowrap"><span class="usr-chip">${esc(r.usr)}</span>
+                  ${conSupervisor && !r.dueno_id ? '<small class="usr-sin-dueno">USR no encontrado</small>' : ''}</td>
                 <td class="nowrap">${esc(store.fecha(r.registrado_en))}</td>
-                <td class="nowrap"><span class="usr-chip">${esc(r.usr)}</span></td>
-                ${conSupervisor ? `<td>${r.dueno_id ? esc(r.supervisor) : '<span class="tag tag--bad">USR no encontrado</span>'}</td>` : ''}
-                <td class="cell-cliente">${docCliente(r)}<small>${texto(r.nombre_cliente)}</small></td>
+                <td class="nowrap">${docCliente(r)}</td>
+                <td class="cell-nombre">${texto(r.nombre_cliente)}</td>
                 <td class="nowrap">${texto(r.telefono)}</td>
-                <td class="num">${soles(r.monto_evaluado)}</td>
                 <td class="cell-respuesta">${celdaRespuesta(r)}</td>
-                <td class="nowrap">${celdaEstado(r, editable)}</td>
+                <td class="nowrap">${texto(store.fecha(r.fecha_ultima_respuesta))}</td>
+                <td class="num">${soles(r.monto_evaluado)}</td>
+                <td class="cell-actividad">${texto(r.actividad)}</td>
+                <td class="nowrap">${texto(r.tipo_cliente_desembolso)}</td>
                 <td class="nowrap">${texto(store.fecha(r.fecha_desembolso))}</td>
                 <td class="num">${soles(r.monto_desembolsado)}</td>
-                <td>${texto(r.agencia)}</td>
-                <td class="nowrap" data-celda-analista>${texto(r.analista)}</td>
-                <td class="cell-comment" data-celda-comentario>${texto(r.comentario)}</td>
+                <td class="nowrap">${texto(r.producto)}</td>
+                <td class="nowrap">${texto(r.region)}</td>
+                <td class="nowrap">${texto(r.agencia)}</td>
+                <td class="nowrap col-sdv">${celdaEstado(r, editable)}</td>
+                <td class="nowrap col-sdv" data-celda-analista>${texto(r.analista)}</td>
+                <td class="cell-comment col-sdv" data-celda-comentario>${texto(r.comentario)}</td>
                 <td class="actions-col"><div class="actions">
                   <button class="btn btn--ghost btn--xs" data-ver-detalle="${esc(r.id)}"><i class="ri-file-search-line"></i> Detalle</button>
                   ${editable ? `<button class="btn btn--ghost btn--xs" data-editar="${esc(r.id)}"><i class="ri-pencil-line"></i> Editar</button>` : ''}
@@ -344,7 +337,7 @@ export async function render(el, { perfil, toast, vigente }) {
     const th = e.target.closest('[data-orden]');
     if (th) {
       const clave = th.dataset.orden;
-      const numerica = ['registrado_en', 'fecha_desembolso', 'monto_evaluado', 'monto_desembolsado'].includes(clave);
+      const numerica = ['registrado_en', 'fecha_desembolso', 'fecha_ultima_respuesta', 'monto_evaluado', 'monto_desembolsado'].includes(clave);
       alternarOrden(orden, clave, numerica ? 'desc' : 'asc');   // fechas y montos: primero los más recientes / mayores
       f.pagina = 1; pintar(); return;
     }
@@ -415,12 +408,6 @@ export async function render(el, { perfil, toast, vigente }) {
 
   llenarFiltros();
   pintar();
-
-  // Actualiza las horas cada minuto mientras esta vista esté abierta
-  const reloj = setInterval(() => {
-    if (!document.contains(tabla)) return clearInterval(reloj);
-    $$('[data-status]', tabla).forEach((td) => { td.innerHTML = status(td.dataset.status); });
-  }, 60_000);
 
   const actualizarLocal = (id, cambios) => { datos = datos.map((r) => (r.id === id ? { ...r, ...cambios } : r)); };
 

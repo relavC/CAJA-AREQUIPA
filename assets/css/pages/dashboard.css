@@ -669,3 +669,11 @@
 .th-orden.is-activo { color: var(--color-primary); }
 .th-orden.is-activo .orden-ico { opacity: 1; }
 .resumen-mes { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; padding: 0.65rem 1rem; font-size: var(--fs-sm); background: var(--color-primary-soft); color: var(--color-primary-dark); border-bottom: 1px solid var(--color-border); }
+
+/* Columnas del Excel en Prospecciones */
+.table--registros .cell-nombre { min-width: 190px; }
+.table--registros .cell-actividad { min-width: 220px; max-width: 300px; font-size: var(--fs-xs); white-space: normal; }
+.table--registros .usr-sin-dueno { display: block; margin-top: 0.25rem; color: #b42318; font-size: 0.68rem; font-weight: 700; }
+.table--registros th.col-sdv, .table--registros td.col-sdv { background: #f7f9fe; }
+.table--registros thead th.col-sdv { background: #e8eff8; color: var(--color-primary-dark); }
+@media (max-width: 900px) { .table--registros .cell-actividad { white-space: nowrap; max-width: none; } }
