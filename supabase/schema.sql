@@ -350,7 +350,7 @@ create table if not exists public.prospecciones (
   modificado_sistema       timestamptz,                 -- FECMOD + HORMOD
   -- Lo que edita el supervisor (la carga NUNCA lo cambia)
   estado_credito           text                         -- vacío hasta que el supervisor lo elige
-                           check (estado_credito in ('REFERIDO', 'PENDIENTE', 'DESEMBOLSADO', 'PERDIDO', 'PROXIMO')),
+                           check (estado_credito in ('REFERIDO', 'PENDIENTE', 'DESEMBOLSADO', 'PERDIDO', 'PROXIMO', 'CONTACTADO', 'DOCUMENTACION', 'EN_EVALUACION', 'NO_PROCEDIO')),
   estado_en                timestamptz,
   analista                 text,
   comentario               text,
@@ -369,6 +369,10 @@ create table if not exists public.prospecciones (
 -- Instalaciones anteriores: el status ya no tiene valor por defecto (empieza vacío)
 alter table public.prospecciones alter column estado_credito drop not null;
 alter table public.prospecciones alter column estado_credito drop default;
+-- Lista de status permitidos (incluye los de operaciones sin reacción)
+alter table public.prospecciones drop constraint if exists prospecciones_estado_credito_check;
+alter table public.prospecciones add constraint prospecciones_estado_credito_check
+  check (estado_credito in ('REFERIDO', 'PENDIENTE', 'DESEMBOLSADO', 'PERDIDO', 'PROXIMO', 'CONTACTADO', 'DOCUMENTACION', 'EN_EVALUACION', 'NO_PROCEDIO'));
 
 create index if not exists prospecciones_usr_idx        on public.prospecciones (usr);
 create index if not exists prospecciones_registro_idx   on public.prospecciones (registrado_en desc);

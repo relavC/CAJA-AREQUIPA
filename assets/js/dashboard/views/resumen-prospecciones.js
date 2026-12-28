@@ -50,7 +50,7 @@ export function calcular(registros, mes) {
   return {
     montoDesembolsado: suma(delMes),
     creditosDesembolsados: delMes.length,
-    prospectados: registros.filter((r) => store.mesDe(r.registrado_en) === mes && r.estado_credito !== 'PERDIDO').length,
+    prospectados: registros.filter((r) => store.mesDe(r.registrado_en) === mes && !store.ESTADOS_CAIDOS.includes(r.estado_credito)).length,
     porMes: mesesHasta(mes, MESES_GRAFICO).map((m) => ({
       mes: m, monto: suma(desembolsados.filter((r) => store.mesDe(r.fecha_desembolso) === m)),
     })),

@@ -15,7 +15,14 @@ export const ESTADOS_CREDITO = [
   { valor: 'DESEMBOLSADO', nombre: 'Desembolsado' },
   { valor: 'PERDIDO',      nombre: 'Perdido' },
   { valor: 'PROXIMO',      nombre: 'Próximo' },
+  // Operaciones sin reacción
+  { valor: 'CONTACTADO',    nombre: 'Analista se contactó',       grupo: 'Operaciones sin reacción' },
+  { valor: 'DOCUMENTACION', nombre: 'Se completó documentación',  grupo: 'Operaciones sin reacción' },
+  { valor: 'EN_EVALUACION', nombre: 'Continúa en evaluación',     grupo: 'Operaciones sin reacción' },
+  { valor: 'NO_PROCEDIO',   nombre: 'No procedió crédito',        grupo: 'Operaciones sin reacción' },
 ];
+/** Status que cuentan como crédito caído (no suman en "prospectados") */
+export const ESTADOS_CAIDOS = ['PERDIDO', 'NO_PROCEDIO'];
 export const nombreEstado = (v) => ESTADOS_CREDITO.find((e) => e.valor === v)?.nombre ?? '';
 
 /* ---------- Fechas ---------- */

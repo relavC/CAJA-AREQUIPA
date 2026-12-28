@@ -53,6 +53,7 @@ Todos inician sesión con **DNI + contraseña**. Solo el **Admin** crea usuarios
 - **Dueño:** cada registro es de quien tenga su USR (USUREG) hoy. Si nadie lo tiene: *USR no encontrado* (solo admin y gerente). Al asignar el USR en Usuarios, los registros pasan a su dueño.
 - **Analista:** el Excel no lo trae; al cargar queda **en blanco** y lo completa el supervisor (SDV).
 - **Status crédito (SDV):** al cargar queda **vacío (—)** hasta que el supervisor lo elija. Recargar el Excel nunca lo cambia (tampoco Analista ni Comentario).
+  Opciones: Referido, Pendiente, Desembolsado, Perdido, Próximo y, en el grupo *Operaciones sin reacción*: Analista se contactó, Se completó documentación, Continúa en evaluación, No procedió crédito. *Perdido* y *No procedió crédito* no cuentan como prospectados en el Resumen.
 - **Tabla:** USUREG, FECREG, DNI, NOMCLI, TELCLI, ULTRES, FEULRE, MONEVA, ACTECO, FECDES, MONDES, REGASI, AGEASI + Status crédito, Analista y Comentario. **Detalle:** todas las columnas del Excel.
 - **Alerta roja (⏱):** la fila se sombrea en rojo suave cuando ULTRES es **C- REFERIDO**, pasaron **más de 24 h desde FECREG + HORREG**, no tiene **FECDES** y el Status crédito (SDV) no es **DESEMBOLSADO**. Se recalcula sola cada minuto y se quita apenas llega FECDES, cambia ULTRES en la carga o el SDV marca DESEMBOLSADO. Filtro: *Mostrar → Referidos +24 h sin desembolso*.
 - **Montos de Resumen y Metas:** salen del sistema (FECDES / MONDES).

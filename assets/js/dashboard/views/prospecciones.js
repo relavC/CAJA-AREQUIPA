@@ -26,8 +26,12 @@ const texto = (v) => (v == null || v === '' ? '<span class="muted">—</span>' :
 
 const docCliente = (r) => `<span class="doc-tipo">${esc(r.tipo_doc_cliente || 'DNI')}</span>${esc(r.doc_cliente)}`;
 
-const opcionesEstado = (sel) =>
-  store.ESTADOS_CREDITO.map((e) => `<option value="${e.valor}"${e.valor === sel ? ' selected' : ''}>${e.nombre}</option>`).join('');
+const opcionesEstado = (sel) => {
+  const op = (e) => `<option value="${e.valor}"${e.valor === sel ? ' selected' : ''}>${e.nombre}</option>`;
+  const sueltos = store.ESTADOS_CREDITO.filter((e) => !e.grupo).map(op).join('');
+  const grupos = [...new Set(store.ESTADOS_CREDITO.filter((e) => e.grupo).map((e) => e.grupo))];
+  return sueltos + grupos.map((g) => `<optgroup label="${esc(g)}">${store.ESTADOS_CREDITO.filter((e) => e.grupo === g).map(op).join('')}</optgroup>`).join('');
+};
 /** Opción vacía: el status queda en blanco hasta que el SDV lo elige */
 const opcionVacia = (sel) => `<option value=""${sel ? '' : ' selected'}>—</option>`;
 

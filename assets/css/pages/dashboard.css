@@ -495,6 +495,11 @@
 .table .estado-select.estado--DESEMBOLSADO { background-color: #e6f4ea; color: #137333; }
 .table .estado-select.estado--PERDIDO      { background-color: #fdecec; color: #b42318; }
 .table .estado-select.estado--PROXIMO      { background-color: #f1ebfd; color: #5b33b6; }
+.table .estado-select.estado--CONTACTADO    { background-color: #e0f4f6; color: #0b6b78; }
+.table .estado-select.estado--DOCUMENTACION { background-color: #e3f1ff; color: #1659a8; }
+.table .estado-select.estado--EN_EVALUACION { background-color: #fff1e0; color: #a35200; }
+.table .estado-select.estado--NO_PROCEDIO   { background-color: #ececee; color: #4a4f5a; }
+.table .estado-select { min-width: 205px; max-width: 230px; }
 .table .estado-select option { background: #fff; color: var(--color-text); }
 @media (min-width: 901px) { .toolbar .control.grow { min-width: 240px; } }
 
@@ -542,6 +547,10 @@
 .estado-tag.estado--DESEMBOLSADO { background: #e6f4ea; color: #137333; }
 .estado-tag.estado--PERDIDO      { background: #fdecec; color: #b42318; }
 .estado-tag.estado--PROXIMO      { background: #f1ebfd; color: #5b33b6; }
+.estado-tag.estado--CONTACTADO    { background: #e0f4f6; color: #0b6b78; }
+.estado-tag.estado--DOCUMENTACION { background: #e3f1ff; color: #1659a8; }
+.estado-tag.estado--EN_EVALUACION { background: #fff1e0; color: #a35200; }
+.estado-tag.estado--NO_PROCEDIO   { background: #ececee; color: #4a4f5a; }
 
 .rol-tag { display: inline-block; padding: 0.2rem 0.6rem; border-radius: var(--radius-full); font-size: var(--fs-xs); font-weight: 700; }
 .rol--admin      { background: #0b0f17; color: #fff; }

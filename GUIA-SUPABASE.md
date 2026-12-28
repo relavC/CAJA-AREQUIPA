@@ -51,6 +51,7 @@ Cuando haya un cambio nuevo, se agrega un archivo en [`supabase/migraciones/`](s
 | `03-carga-excel-y-jefes.sql` | **Prospecciones desde el Excel diario** (carga del admin) y **jefes zonales con varias zonas**. ⚠ Borra las prospecciones de prueba del formato anterior. Después, vuelve a publicar `admin-usuarios`. |
 | `04-analista-en-blanco.sql` | **Analista en blanco al cargar**: la carga del Excel ya no llena el analista (lo completa el supervisor). Deja en blanco el analista que se copió de USUACT en cargas anteriores, sin tocar lo que editaron los supervisores. |
 | `05-status-sdv-vacio.sql` | **Status crédito (SDV) vacío** hasta que el supervisor lo elija. Deja vacíos los que estaban en "Referido" solo por defecto; conserva los que ya eligió un supervisor. |
+| `06-status-sin-reaccion.sql` | **Nuevos Status crédito** (operaciones sin reacción): Analista se contactó, Se completó documentación, Continúa en evaluación y No procedió crédito. No modifica registros. |
 
 ## 5. Claves
 
