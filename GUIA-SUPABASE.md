@@ -52,6 +52,7 @@ Cuando haya un cambio nuevo, se agrega un archivo en [`supabase/migraciones/`](s
 | `04-analista-en-blanco.sql` | **Analista en blanco al cargar**: la carga del Excel ya no llena el analista (lo completa el supervisor). Deja en blanco el analista que se copió de USUACT en cargas anteriores, sin tocar lo que editaron los supervisores. |
 | `05-status-sdv-vacio.sql` | **Status crédito (SDV) vacío** hasta que el supervisor lo elija. Deja vacíos los que estaban en "Referido" solo por defecto; conserva los que ya eligió un supervisor. |
 | `06-status-sin-reaccion.sql` | **Nuevos Status crédito** (operaciones sin reacción): Analista se contactó, Se completó documentación, Continúa en evaluación y No procedió crédito. No modifica registros. |
+| `07-solo-status-sin-reaccion.sql` | El SDV **solo** puede elegir los 4 status de operaciones sin reacción (o dejarlo vacío). Referido, Pendiente, Desembolsado, Perdido y Próximo ya no se pueden elegir; los registros que ya los tenían los conservan como *(anterior)*. No borra nada. |
 
 ## 5. Claves
 

@@ -10,20 +10,25 @@ import { supabase } from './supabase.js';
 
 /** Status del crédito que maneja el supervisor. Empieza VACÍO hasta que el SDV lo elige. */
 export const ESTADOS_CREDITO = [
-  { valor: 'REFERIDO',     nombre: 'Referido' },
-  { valor: 'PENDIENTE',    nombre: 'Pendiente' },
-  { valor: 'DESEMBOLSADO', nombre: 'Desembolsado' },
-  { valor: 'PERDIDO',      nombre: 'Perdido' },
-  { valor: 'PROXIMO',      nombre: 'Próximo' },
-  // Operaciones sin reacción
+  // Operaciones sin reacción (los únicos que el SDV puede elegir)
   { valor: 'CONTACTADO',    nombre: 'Analista se contactó',       grupo: 'Operaciones sin reacción' },
   { valor: 'DOCUMENTACION', nombre: 'Se completó documentación',  grupo: 'Operaciones sin reacción' },
   { valor: 'EN_EVALUACION', nombre: 'Continúa en evaluación',     grupo: 'Operaciones sin reacción' },
   { valor: 'NO_PROCEDIO',   nombre: 'No procedió crédito',        grupo: 'Operaciones sin reacción' },
+  // Anteriores: ya no se pueden elegir; solo se muestran en registros que ya los tenían
+  { valor: 'REFERIDO',     nombre: 'Referido',     anterior: true },
+  { valor: 'PENDIENTE',    nombre: 'Pendiente',    anterior: true },
+  { valor: 'DESEMBOLSADO', nombre: 'Desembolsado', anterior: true },
+  { valor: 'PERDIDO',      nombre: 'Perdido',      anterior: true },
+  { valor: 'PROXIMO',      nombre: 'Próximo',      anterior: true },
 ];
+export const esEstadoAnterior = (v) => !!ESTADOS_CREDITO.find((e) => e.valor === v)?.anterior;
 /** Status que cuentan como crédito caído (no suman en "prospectados") */
 export const ESTADOS_CAIDOS = ['PERDIDO', 'NO_PROCEDIO'];
-export const nombreEstado = (v) => ESTADOS_CREDITO.find((e) => e.valor === v)?.nombre ?? '';
+export const nombreEstado = (v) => {
+  const e = ESTADOS_CREDITO.find((x) => x.valor === v);
+  return e ? (e.anterior ? `${e.nombre} (anterior)` : e.nombre) : '';
+};
 
 /* ---------- Fechas ---------- */
 const dos = (n) => String(n).padStart(2, '0');

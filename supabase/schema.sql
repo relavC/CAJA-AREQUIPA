@@ -392,7 +392,13 @@ begin
     new.estado_credito := e;
     new.analista := upper(a);
     new.comentario := c;
-    if e is distinct from old.estado_credito then new.estado_en := now(); end if;
+    if e is distinct from old.estado_credito then
+      -- Solo se pueden elegir los status de "operaciones sin reacción" (o dejarlo vacío)
+      if e is not null and e not in ('CONTACTADO', 'DOCUMENTACION', 'EN_EVALUACION', 'NO_PROCEDIO') then
+        raise exception 'Status no permitido: elige Analista se contactó, Se completó documentación, Continúa en evaluación o No procedió crédito.';
+      end if;
+      new.estado_en := now();
+    end if;
     if (new.analista, new.comentario) is distinct from (old.analista, old.comentario) then
       new.editado_en := now();
       new.editado_por := auth.uid();

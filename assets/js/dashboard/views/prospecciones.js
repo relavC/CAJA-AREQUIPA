@@ -28,8 +28,10 @@ const docCliente = (r) => `<span class="doc-tipo">${esc(r.tipo_doc_cliente || 'D
 
 const opcionesEstado = (sel) => {
   const op = (e) => `<option value="${e.valor}"${e.valor === sel ? ' selected' : ''}>${e.nombre}</option>`;
-  const sueltos = store.ESTADOS_CREDITO.filter((e) => !e.grupo).map(op).join('');
-  const grupos = [...new Set(store.ESTADOS_CREDITO.filter((e) => e.grupo).map((e) => e.grupo))];
+  // Un status anterior solo aparece si el registro ya lo tiene (no se puede volver a elegir)
+  const anterior = store.ESTADOS_CREDITO.find((e) => e.anterior && e.valor === sel);
+  const sueltos = anterior ? `<option value="${anterior.valor}" selected>${esc(store.nombreEstado(anterior.valor))}</option>` : '';
+  const grupos = [...new Set(store.ESTADOS_CREDITO.filter((e) => e.grupo && !e.anterior).map((e) => e.grupo))];
   return sueltos + grupos.map((g) => `<optgroup label="${esc(g)}">${store.ESTADOS_CREDITO.filter((e) => e.grupo === g).map(op).join('')}</optgroup>`).join('');
 };
 /** Opción vacía: el status queda en blanco hasta que el SDV lo elige */
