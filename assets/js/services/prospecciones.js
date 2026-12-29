@@ -30,6 +30,31 @@ export const nombreEstado = (v) => {
   return e ? (e.anterior ? `${e.nombre} (anterior)` : e.nombre) : '';
 };
 
+/* ---------- Alerta: C- REFERIDO por más de 24 h sin desembolso ----------
+   · ULTRES (sistema) está en C- REFERIDO,
+   · no tiene FECDES (fecha de desembolso),
+   · el Status crédito (SDV) no es DESEMBOLSADO (status anterior), y
+   · pasaron 24 horas o más desde FECREG + HORREG. */
+export const HORAS_ALERTA = 24;
+export const esReferido = (r) => /^C\s*-\s*REFERIDO\b/i.test(String(r.ultima_respuesta || '').trim());
+/** El registro puede llegar a tener alerta (falta solo que pase el tiempo) */
+export const candidatoAlerta = (r) => esReferido(r) && !r.fecha_desembolso && r.estado_credito !== 'DESEMBOLSADO' && !!r.registrado_en;
+export const horasDesde = (iso) => Math.max(0, Date.now() - new Date(iso).getTime()) / 36e5;
+export const conAlerta = (r) => candidatoAlerta(r) && horasDesde(r.registrado_en) >= HORAS_ALERTA;
+
+/** Filtros que otra vista deja preparados para Prospecciones (p. ej. al hacer clic en una alerta) */
+const CLAVE_FILTROS = 'sej_prospecciones_filtros';
+export function prepararFiltros(filtros) {
+  try { sessionStorage.setItem(CLAVE_FILTROS, JSON.stringify(filtros)); } catch { /* sin almacenamiento */ }
+}
+export function tomarFiltros() {
+  try {
+    const v = sessionStorage.getItem(CLAVE_FILTROS);
+    sessionStorage.removeItem(CLAVE_FILTROS);
+    return v ? JSON.parse(v) : null;
+  } catch { return null; }
+}
+
 /* ---------- Fechas ---------- */
 const dos = (n) => String(n).padStart(2, '0');
 

@@ -50,19 +50,9 @@ const celdaRespuesta = (r) => `
   <span class="resp-sis">${texto(r.ultima_respuesta)}</span>
   ${r.cambio_pendiente ? `<span class="cambio-tag" title="Antes: ${esc(r.respuesta_anterior || 'sin respuesta')} · cambió el ${esc(store.fecha(r.cambio_sistema_en))}">🔔 cambió</span>` : ''}`;
 
-/* ---------- Alerta: C- REFERIDO por más de 24 h sin desembolso ----------
-   Se marca la fila en rojo suave si:
-   · ULTRES (sistema) está en C- REFERIDO,
-   · no tiene FECDES (fecha de desembolso),
-   · el Status crédito (SDV) no es DESEMBOLSADO, y
-   · pasaron 24 horas o más desde FECREG + HORREG.
-   Se recalcula sola cada minuto. */
-const HORAS_ALERTA = 24;
-const esReferido = (r) => /^C\s*-\s*REFERIDO\b/i.test(String(r.ultima_respuesta || '').trim());
-/** El registro puede llegar a tener alerta (falta solo que pase el tiempo) */
-const candidatoAlerta = (r) => esReferido(r) && !r.fecha_desembolso && r.estado_credito !== 'DESEMBOLSADO' && !!r.registrado_en;
-const horasDesde = (iso) => Math.max(0, Date.now() - new Date(iso).getTime()) / 36e5;
-const conAlerta = (r) => candidatoAlerta(r) && horasDesde(r.registrado_en) >= HORAS_ALERTA;
+/* ---------- Alerta: C- REFERIDO por más de 24 h sin desembolso (reglas en services/prospecciones.js) ----------
+   Se marca la fila en rojo suave y se recalcula sola cada minuto. */
+const { HORAS_ALERTA, candidatoAlerta, horasDesde, conAlerta } = store;
 const textoHoras = (h) => (h < 48 ? `${Math.floor(h)} h` : `${Math.floor(h / 24)} d ${Math.floor(h % 24)} h`);
 const etiquetaAlerta = (iso) => {
   const h = horasDesde(iso);
@@ -93,6 +83,9 @@ export async function render(el, { perfil, toast, vigente }) {
   // y desembolsado el 02/12 aparece en diciembre con "Registro o desembolso" o "Fecha de desembolso").
   const f = { texto: '', zona: '', supervisor: '', respuesta: '', estado: '', ver: '', pagina: 1,
     mes: store.mesDe(new Date().toISOString()), segun: 'ambos' };
+  // Filtros que llegan desde el Dashboard (clic en una alerta)
+  const preparados = store.tomarFiltros();
+  if (preparados) Object.keys(f).forEach((k) => { if (k in preparados) f[k] = preparados[k]; });
   const orden = { clave: 'registrado_en', dir: 'desc' };
 
   el.innerHTML = `
@@ -216,6 +209,7 @@ export async function render(el, { perfil, toast, vigente }) {
     </dialog>` : ''}`;
 
   const tabla = $('[data-tabla]', el);
+  if (preparados) $$('[data-f]', el).forEach((c) => { if (c.dataset.f in preparados) c.value = f[c.dataset.f]; });
   const obtener = (id) => datos.find((r) => r.id === id);
   // Se definen más abajo según el rol (supervisor/admin y admin)
   let abrirEditar = () => {};

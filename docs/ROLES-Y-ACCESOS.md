@@ -13,7 +13,7 @@ Todos inician sesión con **DNI + contraseña**. Solo el **Admin** crea usuarios
 | Editar Status crédito, Analista y Comentario | ✅ las suyas | ❌ | ❌ | ✅ |
 | Eliminar prospecciones | ❌ | ❌ | ❌ | ✅ |
 | Descargar CSV | Lo suyo | ✅ todo lo que ve | ✅ todo | ✅ todo |
-| Resumen | Lo suyo | Sus zonas + su meta propia | Global + avance por jefe zonal | Global + avance por jefe zonal |
+| Dashboard | Lo suyo | Sus zonas + su meta propia; filtro por supervisor | Global; filtros por jefe y supervisor | Global; filtros por jefe y supervisor |
 | Top 3 analistas | De sus registros | Global | Global | Global |
 | Asignar meta a supervisores | ❌ | ✅ de sus zonas | ✅ | ✅ |
 | Asignar meta a jefes | ❌ | ❌ | ✅ | ✅ |
@@ -29,16 +29,22 @@ Todos inician sesión con **DNI + contraseña**. Solo el **Admin** crea usuarios
 - **Metas (por mes):** del supervisor → jefe de su zona, gerente o admin. Del jefe → meta propia, la asigna gerente o admin.
 - **fecha_desembolso:** se guarda sola al pasar a *Desembolsado*; si el status se revierte, se borra. Define el mes del desembolso.
 
-## Resumen
+## Dashboard
 
-| Indicador | Cálculo |
+Filtros: **Mes** (todos) · **Jefe** (gerente/admin) · **Supervisor** (gerente/admin/jefe). Título: *Dashboard Gerencial* (gerente/admin), *Dashboard Zonal* (jefe), *Mi Dashboard* (supervisor).
+
+| Bloque | Cálculo |
 |---|---|
-| Monto desembolsado | Suma de MONDES (sistema) con FECDES en el mes |
-| Meta del mes | Supervisor: la suya · Jefe: su meta propia · Gerente/Admin: global |
-| % de avance | Desembolsado ÷ Meta |
-| Créditos prospectados | Registrados en el mes, sin contar *Perdido* |
-| Desembolsos por mes | Últimos 6 meses |
-| Top 3 analistas | Analista con más monto desembolsado (sistema) en el mes y su total |
+| Monto desembolsado | Suma de MONDES (sistema) con FECDES en el mes · variación vs mes anterior |
+| Meta del mes | Supervisor elegido o propio: su meta · Jefe: su meta propia (si no tiene, suma de sus supervisores) · Todo: suma de metas de los jefes (si no hay, de los supervisores) |
+| Cumplimiento | Desembolsado ÷ Meta · variación en puntos vs mes anterior |
+| Créditos desembolsados | Cantidad con FECDES en el mes · variación vs mes anterior |
+| Ticket promedio | Monto ÷ créditos desembolsados · variación vs mes anterior |
+| Evolución de desembolsos | Últimos 6 meses, cada mes junto al anterior; resumen vs mes anterior y vs meta |
+| Ranking | Gerente/admin: jefes zonales (monto de sus zonas y % de su meta) · con un jefe elegido o rol jefe: supervisores · con un supervisor elegido o rol supervisor: analistas (participación) |
+| Créditos por estado | Registros del mes (registrados o desembolsados) por ULTRES |
+| Comparativo mensual | Mes anterior vs mes elegido: monto, créditos, ticket, cumplimiento, prospecciones registradas |
+| Alertas comerciales | Referidos +24 h sin desembolso · Sin status del SDV · Por desembolsar (sistema) · Con cambios del sistema 🔔. Clic → Prospecciones con ese filtro |
 
 ## Base de datos
 
@@ -53,8 +59,8 @@ Todos inician sesión con **DNI + contraseña**. Solo el **Admin** crea usuarios
 - **Dueño:** cada registro es de quien tenga su USR (USUREG) hoy. Si nadie lo tiene: *USR no encontrado* (solo admin y gerente). Al asignar el USR en Usuarios, los registros pasan a su dueño.
 - **Analista:** el Excel no lo trae; al cargar queda **en blanco** y lo completa el supervisor (SDV).
 - **Status crédito (SDV):** al cargar queda **vacío (—)** hasta que el supervisor lo elija. Recargar el Excel nunca lo cambia (tampoco Analista ni Comentario).
-  Opciones (*Operaciones sin reacción*): **Analista se contactó, Se completó documentación, Continúa en evaluación, No procedió crédito** (o vacío). Referido, Pendiente, Desembolsado, Perdido y Próximo ya no se pueden elegir; si un registro ya tenía uno, se muestra como *(anterior)* hasta que el SDV lo cambie. *No procedió crédito* (y *Perdido* anterior) no cuentan como prospectados en el Resumen.
+  Opciones (*Operaciones sin reacción*): **Analista se contactó, Se completó documentación, Continúa en evaluación, No procedió crédito** (o vacío). Referido, Pendiente, Desembolsado, Perdido y Próximo ya no se pueden elegir; si un registro ya tenía uno, se muestra como *(anterior)* hasta que el SDV lo cambie. *No procedió crédito* (y *Perdido* anterior) no cuentan como prospectados.
 - **Tabla:** USUREG, FECREG, DNI, NOMCLI, TELCLI, ULTRES, FEULRE, MONEVA, ACTECO, FECDES, MONDES, REGASI, AGEASI + Status crédito, Analista y Comentario. **Detalle:** todas las columnas del Excel.
 - **Alerta roja (⏱):** la fila se sombrea en rojo suave cuando ULTRES es **C- REFERIDO**, pasaron **más de 24 h desde FECREG + HORREG**, no tiene **FECDES** y el Status crédito (SDV) no es **DESEMBOLSADO**. Se recalcula sola cada minuto y se quita apenas llega FECDES, cambia ULTRES en la carga o el SDV marca DESEMBOLSADO. Filtro: *Mostrar → Referidos +24 h sin desembolso*.
-- **Montos de Resumen y Metas:** salen del sistema (FECDES / MONDES).
+- **Montos del Dashboard y Metas:** salen del sistema (FECDES / MONDES).
 - **Jefe zonal:** tiene varias zonas (Usuarios → Editar → casillas). Cada zona tiene un solo jefe. Ve las prospecciones de los supervisores de sus zonas (zona del supervisor dueño del USR).

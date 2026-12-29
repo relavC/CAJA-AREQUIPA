@@ -4,7 +4,7 @@
 > - Página principal: solo el slider. Menú: Inicio · Dashboard.
 > - Todos ingresan con **DNI + contraseña** (los crea el admin). Roles: supervisor, jefe zonal, gerente, admin — ver `docs/ROLES-Y-ACCESOS.md`.
 > - Las prospecciones llegan del **Excel diario** que carga el admin (Prospecciones → Cargar Excel). Cada supervisor ve las de sus USR y edita solo Status crédito, Analista y Comentario.
-> - **Dashboard**: Resumen (todos), Prospecciones (todos; editar solo supervisor y admin), Metas (jefe, gerente, admin), Usuarios y Zonas (admin).
+> - **Dashboard**: Dashboard (todos: KPIs, evolución, ranking, estados, comparativo y alertas), Prospecciones (todos; editar solo supervisor y admin), Metas (jefe, gerente, admin), Usuarios y Zonas (admin).
 > - Base de datos y permisos: `supabase/schema.sql` (RLS). Puesta en marcha: `GUIA-SUPABASE.md`.
 
 
@@ -22,7 +22,7 @@ pages/dashboard.html       Dashboard por rol
 assets/js/
   config.js                URL y clave pública de Supabase
   services/                supabase.js, auth.js (login y permisos), prospecciones.js (lectura, edición, carga), excel.js (lee el Excel), usuarios.js (perfiles, USR, zonas de jefes y metas), zonas.js
-  dashboard/               app.js (menú por rol) y views/ (resumen, prospecciones, metas, usuarios, zonas)
+  dashboard/               app.js (menú por rol) y views/ (dashboard, prospecciones, metas, usuarios, zonas)
   pages/                   login.js
   data/prospecciones.js    Agencias
   utils/documento.js       Reglas DNI / RUC / carnet de extranjería
